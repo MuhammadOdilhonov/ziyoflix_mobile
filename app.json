@@ -1,42 +1,4 @@
 {
-  "expo": {
-    "name": "ziyo-flix",
-    "slug": "ziyo-flex",
-    "scheme": "uz.ziyoflix.app",
-    "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/Ziyo-Flix-Logo.jpeg",
-    "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/Ziyo-Flix-Logo.jpeg",
-      "backgroundColor": "#202137ff"
-    },
-    "ios": {
-      "supportsTablet": true
-    },
-    "android": {
-      "package": "uz.ziyoflix.app",
-      "versionCode": 2,
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/Ziyo-Flix-Logo.jpeg",
-        "backgroundColor": "#202137ff"
-      },
-      "edgeToEdgeEnabled": true
-    },
-    "web": {
-      "favicon": "./assets/Ziyo-Flix-Logo.jpeg"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "7d5c676a-c3ac-462e-ae19-d50c8fab2a6d"
-      }
-    },
-    "owner": "muhammad_04_12_06",
-    "plugins": [
-      "expo-font",
-      "expo-video",
-      "expo-web-browser"
-    ]
-  }
+  "name": "ziyo-flix",
+  "displayName": "Ziyo Flix"
 }
