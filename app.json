@@ -1,4 +1,70 @@
 {
-  "name": "ziyo-flix",
-  "displayName": "Ziyo Flix"
+  "expo": {
+    "name": "Ziyo Flix",
+    "slug": "ziyo-flix",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "ziyoflix",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0b1220"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "uz.ziyoflix.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "QR-kodni skaner qilish uchun kamera ruxsati kerak.",
+        "NSPhotoLibraryUsageDescription": "Profil rasmi va fayllarni yuklash uchun galereya ruxsati kerak.",
+        "NSLocationWhenInUseUsageDescription": "Qurilma faolligini aniqlash uchun joylashuv ruxsati.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0b1220"
+      },
+      "package": "uz.ziyoflix.app",
+      "usesCleartextTraffic": true,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-status-bar",
+      "expo-sharing",
+      "expo-video",
+      "expo-splash-screen",
+      "expo-screen-orientation",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "QR-kodni skaner qilish uchun kameraga ruxsat bering."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Rasm tanlash uchun galereyaga ruxsat bering."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Qurilma joylashuvini aniqlash uchun ruxsat bering."
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-image"
+    ]
+  }
 }

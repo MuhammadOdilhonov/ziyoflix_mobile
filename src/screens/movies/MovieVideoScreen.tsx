@@ -12,11 +12,11 @@ import {
     type GestureResponderEvent,
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import Feather from 'react-native-vector-icons/Feather';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import Video, { type VideoRef } from 'react-native-video';
-import Orientation from 'react-native-orientation-locker';
-import LinearGradient from 'react-native-linear-gradient';
+import Feather from '@expo/vector-icons/Feather';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Video, { type VideoRef } from '../../components/video/CompatVideo';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { BaseUrlReels } from '../../services/apiService';
 
@@ -53,7 +53,7 @@ export default function MovieVideoScreen() {
 
     useEffect(() => {
         try {
-            Orientation.lockToLandscape();
+            ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
             StatusBar.setHidden(true);
         } catch (error) {
             console.error('Screen orientation error:', error);
@@ -67,7 +67,7 @@ export default function MovieVideoScreen() {
             dimensionListener?.remove();
             StatusBar.setHidden(false);
             try {
-                Orientation.lockToPortrait();
+                ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
             } catch (err) {
                 console.error('Reset orientation error:', err);
             }
@@ -170,7 +170,7 @@ export default function MovieVideoScreen() {
 
     const handleGoBack = () => {
         try {
-            Orientation.lockToPortrait();
+            ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
         } catch (error) {
             console.error('Go back error:', error);
         }

@@ -1,7 +1,7 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndicator, SafeAreaView } from 'react-native';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
 import { getMySubscriptions } from '../../services/apiChannels';

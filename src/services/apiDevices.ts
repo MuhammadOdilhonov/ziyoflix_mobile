@@ -1,7 +1,7 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import apiService from './apiService';
-import DeviceInfo from 'react-native-device-info';
-import Geolocation from '@react-native-community/geolocation';
+import * as Device from 'expo-device';
+import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import uuidLib from 'react-native-uuid';
@@ -33,47 +33,44 @@ const getOrCreateDeviceId = async () => {
 
         return uuid;
     } catch (error) {
-        console.error('Error in getOrCreateDeviceId:', error);
+        console.warn('Error in getOrCreateDeviceId:', error);
         // Return a temporary ID in case of storage failure, so app doesn't crash
         return `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     }
 };
 
-// Get current coordinates as a Promise (callback-based Geolocation -> Promise)
-const getCoordsSafe = () =>
-    new Promise((resolve) => {
-        try {
-            Geolocation.getCurrentPosition(
-                (pos) => resolve(pos?.coords || null),
-                () => resolve(null),
-                { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
-            );
-        } catch (e) {
-            resolve(null);
-        }
-    });
+// Get current coordinates as a Promise (expo-location)
+const getCoordsSafe = async () => {
+    try {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== 'granted') return null;
+        const pos = await Location.getLastKnownPositionAsync();
+        return pos?.coords || null;
+    } catch (e) {
+        return null;
+    }
+};
 
 // Helper to generate comprehensive device info object
 const getDeviceInfo = async () => {
     try {
-        // 1. Get Device Type (react-native-device-info)
-        let deviceType = 'desktop'; // Default fallback
+        // 1. Get Device Type (expo-device)
+        let deviceType = 'desktop';
         try {
-            const dtype = DeviceInfo.getDeviceType(); // 'Handset' | 'Tablet' | 'Tv' | 'Desktop' | 'unknown'
-            if (dtype === 'Handset') deviceType = 'mobile';
-            else if (dtype === 'Tablet') deviceType = 'tablet';
+            if (Device.deviceType === Device.DeviceType.PHONE) deviceType = 'mobile';
+            else if (Device.deviceType === Device.DeviceType.TABLET) deviceType = 'tablet';
             else if (Platform.OS === 'ios' || Platform.OS === 'android') deviceType = 'mobile';
         } catch (_) {
             if (Platform.OS === 'ios' || Platform.OS === 'android') deviceType = 'mobile';
         }
 
         // 2. Get OS
-        const osName = DeviceInfo.getSystemName() || Platform.OS || 'Unknown OS';
-        const osVersion = DeviceInfo.getSystemVersion() || '';
+        const osName = Device.osName || Platform.OS || 'Unknown OS';
+        const osVersion = Device.osVersion || String(Platform.Version || '');
         const os = `${osName} ${osVersion}`.trim();
 
         // 3. Get Device Model/Name
-        let deviceModel = DeviceInfo.getModel();
+        let deviceModel = Device.modelName;
         if (!deviceModel) {
             deviceModel = Platform.OS === 'ios' ? 'iPhone' : 'Android Device';
         }
@@ -108,7 +105,7 @@ const getDeviceInfo = async () => {
             location: locationStr
         };
     } catch (error) {
-        console.error('Error getting device info:', error);
+        console.warn('Error getting device info:', error);
         return {
             device_id: await getOrCreateDeviceId(),
             device_name: `Ziyo Flix • ${Platform.OS} • Unknown`,
@@ -213,7 +210,7 @@ export const devicesAPI = {
             }
             return null;
         } catch (e) {
-            console.error('Error finding current device ID:', e);
+            console.warn('Error finding current device ID:', e);
             return null;
         }
     },

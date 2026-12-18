@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiService from './apiService';
 
-export type SearchTab = 'all' | 'movies' | 'courses' | 'course_videos' | 'channels' | 'reels';
+export type SearchTab = 'all' | 'podcasts' | 'courses' | 'course_videos' | 'channels' | 'reels';
 
 export interface SearchAllResults {
-  movies: any[];
+  podcasts?: any[];
   courses: any[];
   course_videos: any[];
   channels: any[];

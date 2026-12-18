@@ -1,5 +1,4 @@
-// @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,65 +6,110 @@ import {
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
-  SafeAreaView,
-  Alert,
   Dimensions,
   RefreshControl,
-  Image,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
+import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { useNavigation } from '@react-navigation/native';
-import { getSavedReels } from '../../services/apiProfile';
+import apiService, { BaseUrlReels } from '../../services/apiService';
+import { getPurchases, getSavedReels } from '../../services/apiProfile';
 import { buildHlsUrl } from '../../services/apiReels';
+import { demoPodcasts, getPodcasts, resolvePodcastMedia, type Podcast } from '../../services/apiPodcasts';
+import { getLocalSavedPodcastSlugs } from '../../utils/dailyProgress';
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - 34) / 3; // 3 ta card, 16px padding, 1px gap
+const REEL_COL_WIDTH = Math.floor((width - 44) / 3);
+
+type SavedTab = 'courses' | 'podcasts' | 'reels';
+
+function resolveImg(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  const s = String(path);
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  return `${BaseUrlReels}${s.startsWith('/') ? '' : '/'}${s}`;
+}
 
 export default function SavedReelsScreen() {
   const { theme } = useTheme();
-  const navigation = useNavigation();
-  const [savedReels, setSavedReels] = useState([]);
+  const navigation = useNavigation<any>();
+
+  const [activeTab, setActiveTab] = useState<SavedTab>('courses');
+  const [savedCourses, setSavedCourses] = useState<any[]>([]);
+  const [savedPodcasts, setSavedPodcasts] = useState<Podcast[]>([]);
+  const [savedReels, setSavedReels] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadSavedReels();
-  }, []);
-
-  const loadSavedReels = async () => {
+  const loadAllSaved = useCallback(async () => {
     try {
-      setLoading(true);
-      const data = await getSavedReels();
-      setSavedReels(data.saved_reels || []);
-    } catch (error) {
-      console.error('Error loading saved reels:', error);
-      if (error.code === 'UNAUTHORIZED') {
-        Alert.alert('Xato', 'Saqlangan reelslarni ko\'rish uchun tizimga kiring');
-      } else {
-        Alert.alert('Xato', 'Saqlangan reelslarni yuklashda xatolik yuz berdi');
+      const [reelsRes, purchasesRes, playlistsRes, podcastsRes, localPodSlugs] = await Promise.all([
+        getSavedReels().catch(() => ({ saved_reels: [] })),
+        getPurchases().catch(() => ({ courses: [] })),
+        apiService.get('/saved/', { validateStatus: (s) => s < 500 }).catch(() => ({ data: { playlists: [] } })),
+        getPodcasts({}).catch(() => []),
+        getLocalSavedPodcastSlugs(),
+      ]);
+
+      // Reels
+      setSavedReels(Array.isArray(reelsRes?.saved_reels) ? reelsRes.saved_reels : []);
+
+      // Video darsliklar (courses + playlists)
+      const purchasedList = Array.isArray(purchasesRes?.courses) ? purchasesRes.courses : [];
+      const playlistList = Array.isArray(playlistsRes?.data?.playlists) ? playlistsRes.data.playlists : [];
+      const mergedCourses = [
+        ...purchasedList.map((c: any) => ({ ...c, _kind: 'course' })),
+        ...playlistList.map((p: any) => ({
+          id: `pl-${p.id}`,
+          title: p.title || p.name,
+          slug: p.slug,
+          cover: p.cover || p.thumbnail,
+          lessons_count: p.course_videos_count ?? p.videos_count ?? 0,
+          _kind: 'playlist',
+        })),
+      ];
+      setSavedCourses(mergedCourses);
+
+      // Podkastlar (backend saved=true + local saved bookmarks)
+      const combinedPool = [...(Array.isArray(podcastsRes) ? podcastsRes : []), ...demoPodcasts];
+      const uniqueMap = new Map<string, Podcast>();
+      for (const p of combinedPool) {
+        if (!uniqueMap.has(p.slug)) uniqueMap.set(p.slug, p);
       }
+      const slugSet = new Set(localPodSlugs);
+      const savedPods = Array.from(uniqueMap.values()).filter(
+        (p) => Boolean(p.saved) || slugSet.has(p.slug),
+      );
+      setSavedPodcasts(savedPods);
+    } catch (e) {
+      console.warn('Saved load warning:', e);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, []);
 
-  const onRefresh = async () => {
+  useEffect(() => {
+    loadAllSaved();
+  }, [loadAllSaved]);
+
+  const onRefresh = () => {
     setRefreshing(true);
-    await loadSavedReels();
-    setRefreshing(false);
+    loadAllSaved();
   };
 
-  const openReel = (reel, index) => {
-    // Saqlangan reelslarni ReelsScreen ga yuborish
-    const reelsData = savedReels.map(r => ({
+  const openReel = (reel: any, index: number) => {
+    const reelsData = savedReels.map((r) => ({
       id: r.reel_id,
       title: r.title,
       hls_url: r.hls_playlist_url,
       hls_playlist_url: r.hls_playlist_url,
       file_url: r.file_url,
       duration: r.duration,
-      saved: true, // Barcha reelslar saqlangan
+      saved: true,
     }));
 
     navigation.navigate('ReelsViewer', {
@@ -76,215 +120,324 @@ export default function SavedReelsScreen() {
     });
   };
 
-  const renderReelCard = ({ item, index }) => {
-    const posterUrl = item.poster ? buildHlsUrl(item.poster) : null;
-
+  const renderCourseCard = ({ item }: { item: any }) => {
+    const thumb = resolveImg(item.cover || item.thumbnail);
     return (
       <TouchableOpacity
-        style={styles.card}
-        onPress={() => openReel(item, index)}
-        activeOpacity={0.7}
+        activeOpacity={0.86}
+        onPress={() => item.slug && navigation.navigate('CourseDetail', { courseSlug: item.slug })}
+        style={[styles.mediaRowCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
       >
-        <View style={[styles.cardImage, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          {/* Poster image */}
-          {posterUrl ? (
-            <Image
-              source={{ uri: posterUrl }}
-              style={styles.posterImage}
-              resizeMode="cover"
-            />
-          ) : null}
-
-          {/* Video icon overlay */}
-          <View style={styles.videoIconContainer}>
-            <Ionicons name="play-circle" size={40} color="rgba(255,255,255,0.9)" />
-          </View>
-
-          {/* Saved badge */}
-          <View style={styles.savedBadge}>
-            <Ionicons name="bookmark" size={16} color="#FFD700" />
+        <View style={styles.mediaThumbBox}>
+          {thumb ? (
+            <ExpoImage source={{ uri: thumb }} style={styles.mediaThumb} contentFit="cover" autoplay />
+          ) : (
+            <Feather name="book-open" size={24} color="#38bdf8" />
+          )}
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[styles.mediaTitle, { color: theme.text }]} numberOfLines={2}>
+            {item.title}
+          </Text>
+          <View style={styles.metaLine}>
+            <Feather name="layers" size={12} color={theme.primary} />
+            <Text style={[styles.mediaMeta, { color: theme.secondaryText }]}>
+              {item.lessons_count ?? item.videos_count ?? 0} dars • Video darslik
+            </Text>
           </View>
         </View>
+        <Feather name="chevron-right" size={18} color={theme.secondaryText} />
+      </TouchableOpacity>
+    );
+  };
 
-        <View style={styles.cardContent}>
-          <Text style={[styles.cardDate, { color: theme.text }]}>
-            {new Date(item.saved_at).toLocaleDateString('uz-UZ', {
-              day: 'numeric',
-              month: 'short',
-            })}
+  const renderPodcastCard = ({ item }: { item: Podcast }) => {
+    const cover = resolvePodcastMedia(item.cover);
+    return (
+      <TouchableOpacity
+        activeOpacity={0.86}
+        onPress={() => navigation.navigate('PodcastDetail', { slug: item.slug, podcast: item })}
+        style={[styles.mediaRowCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+      >
+        <View style={styles.mediaThumbBox}>
+          {cover ? (
+            <ExpoImage source={{ uri: cover }} style={styles.mediaThumb} contentFit="cover" autoplay />
+          ) : (
+            <Feather name="video" size={24} color="#10b981" />
+          )}
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[styles.mediaTitle, { color: theme.text }]} numberOfLines={2}>
+            {item.title}
           </Text>
+          <Text style={[styles.mediaMeta, { color: theme.secondaryText }]} numberOfLines={1}>
+            {item.channel?.name || 'ZiyoFlix Podkast'} • Video podkast
+          </Text>
+        </View>
+        <Feather name="chevron-right" size={18} color={theme.secondaryText} />
+      </TouchableOpacity>
+    );
+  };
+
+  const renderReelCard = ({ item, index }: { item: any; index: number }) => {
+    const posterUrl = item.poster ? buildHlsUrl(item.poster) : undefined;
+    return (
+      <TouchableOpacity
+        style={[styles.reelGridCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+        onPress={() => openReel(item, index)}
+        activeOpacity={0.85}
+      >
+        {posterUrl ? (
+          <ExpoImage source={{ uri: posterUrl }} style={styles.reelPoster} contentFit="cover" autoplay />
+        ) : (
+          <View style={[styles.reelPoster, { backgroundColor: '#1e293b', alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name="film" size={26} color="#94a3b8" />
+          </View>
+        )}
+        <View style={styles.reelOverlay}>
+          <View style={styles.reelPlayDot}>
+            <Ionicons name="play" size={13} color="#fff" />
+          </View>
+          {Boolean(item.title) && (
+            <Text style={styles.reelTitleTxt} numberOfLines={2}>
+              {item.title}
+            </Text>
+          )}
         </View>
       </TouchableOpacity>
     );
   };
 
-  const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <Ionicons name="bookmark-outline" size={64} color={theme.text} />
-      <Text style={[styles.emptyText, { color: theme.text }]}>
-        Saqlangan reelslar yo'q
-      </Text>
-      <Text style={[styles.emptytext, { color: theme.text }]}>
-        Reelslarni saqlash uchun bookmark tugmasini bosing
-      </Text>
-    </View>
-  );
-
-  if (loading) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="arrow-back" size={24} color={theme.text} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>
-            Saqlangan Reels
-          </Text>
-          <View style={styles.backButton} />
-        </View>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.text }]}>
-            Yuklanmoqda...
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const tabConfig: Array<{ key: SavedTab; label: string; icon: any; count: number }> = [
+    { key: 'courses', label: 'Video darslik', icon: 'book-open', count: savedCourses.length },
+    { key: 'podcasts', label: 'Podkast', icon: 'video', count: savedPodcasts.length },
+    { key: 'reels', label: 'Reels', icon: 'film', count: savedReels.length },
+  ];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      {/* Top Bar */}
       <View style={[styles.header, { borderBottomColor: theme.border }]}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={[styles.backBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
           onPress={() => navigation.goBack()}
         >
-          <Ionicons name="arrow-back" size={24} color={theme.text} />
+          <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>
-          Saqlangan Reels
-        </Text>
-        <View style={styles.backButton} />
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Saqlanganlar</Text>
+        <View style={{ width: 40 }} />
       </View>
 
-      {/* Reels Grid */}
-      <FlatList
-        data={savedReels}
-        renderItem={renderReelCard}
-        keyExtractor={(item) => item.save_id.toString()}
-        numColumns={3}
-        contentContainerStyle={styles.gridContainer}
-        columnWrapperStyle={styles.row}
-        ListEmptyComponent={renderEmpty}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.primary}
-            colors={[theme.primary]}
-          />
-        }
-      />
+      {/* 3 Tab Buttons */}
+      <View style={styles.threeTabBar}>
+        {tabConfig.map((t) => {
+          const active = activeTab === t.key;
+          return (
+            <TouchableOpacity
+              key={t.key}
+              activeOpacity={0.85}
+              onPress={() => setActiveTab(t.key)}
+              style={[
+                styles.threeTabBtn,
+                {
+                  backgroundColor: active ? theme.primary : theme.cardBackground,
+                  borderColor: active ? theme.primary : theme.border,
+                },
+              ]}
+            >
+              <Feather name={t.icon} size={15} color={active ? '#fff' : theme.secondaryText} />
+              <Text
+                style={[styles.threeTabLabel, { color: active ? '#fff' : theme.text }]}
+                numberOfLines={1}
+              >
+                {t.label}
+              </Text>
+              <View
+                style={[
+                  styles.threeTabBadge,
+                  { backgroundColor: active ? 'rgba(255,255,255,0.22)' : theme.background },
+                ]}
+              >
+                <Text style={[styles.threeTabBadgeText, { color: active ? '#fff' : theme.secondaryText }]}>
+                  {t.count}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {loading ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      ) : activeTab === 'courses' ? (
+        <FlatList
+          key="tab-courses"
+          data={savedCourses}
+          keyExtractor={(item, idx) => String(item.id || idx)}
+          renderItem={renderCourseCard}
+          contentContainerStyle={styles.listPad}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
+                <Feather name="book-open" size={30} color={theme.secondaryText} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Saqlangan video darsliklar yo'q</Text>
+              <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
+                Kurslar va darsliklaringiz shu yerda jamlanadi
+              </Text>
+            </View>
+          }
+        />
+      ) : activeTab === 'podcasts' ? (
+        <FlatList
+          key="tab-podcasts"
+          data={savedPodcasts}
+          keyExtractor={(item) => `pod-${item.slug}`}
+          renderItem={renderPodcastCard}
+          contentContainerStyle={styles.listPad}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
+                <Feather name="video" size={30} color={theme.secondaryText} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Saqlangan podkastlar yo'q</Text>
+              <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
+                Podkast sahifasidagi "Saqlash" tugmasini bossangiz, shu yerda chiqadi
+              </Text>
+            </View>
+          }
+        />
+      ) : (
+        <FlatList
+          key="tab-reels"
+          data={savedReels}
+          numColumns={3}
+          keyExtractor={(item, idx) => String(item.save_id || item.reel_id || idx)}
+          renderItem={renderReelCard}
+          columnWrapperStyle={{ gap: 6 }}
+          contentContainerStyle={styles.listPad}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
+                <Feather name="film" size={30} color={theme.secondaryText} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Saqlangan Reels yo'q</Text>
+              <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
+                Reels bo'limida saqlangan videolar shu yerda ko'rinadi
+              </Text>
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  backButton: {
+  backBtn: {
     width: 40,
     height: 40,
-    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  headerTitle: { fontSize: 18, fontWeight: '800' },
+  threeTabBar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  loadingContainer: {
+  threeTabBtn: {
     flex: 1,
-    justifyContent: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 13,
+    borderWidth: 1,
   },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
+  threeTabLabel: { fontSize: 12, fontWeight: '800' },
+  threeTabBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
   },
-  gridContainer: {
-    padding: 16,
+  threeTabBadgeText: { fontSize: 10.5, fontWeight: '800' },
+  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  listPad: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
+  mediaRowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
   },
-  row: {
-    justifyContent: 'flex-start',
-    marginBottom: 10,
-  },
-  card: {
-    width: CARD_WIDTH,
-    marginRight: 8,
-  },
-  cardImage: {
-    width: CARD_WIDTH,
-    height: CARD_WIDTH * 1.5,
-    borderRadius: 5,
+  mediaThumbBox: {
+    width: 82,
+    height: 58,
+    borderRadius: 12,
     overflow: 'hidden',
-    justifyContent: 'center',
+    backgroundColor: '#0f172a',
     alignItems: 'center',
-    borderWidth: 2,
-  },
-  posterImage: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-  },
-  videoIconContainer: {
-    position: 'absolute',
     justifyContent: 'center',
+  },
+  mediaThumb: { width: '100%', height: '100%' },
+  mediaTitle: { fontSize: 14.5, fontWeight: '700', lineHeight: 19 },
+  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  mediaMeta: { fontSize: 12 },
+  reelGridCard: {
+    width: REEL_COL_WIDTH,
+    aspectRatio: 9 / 15,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  reelPoster: { width: '100%', height: '100%' },
+  reelOverlay: {
+    ...StyleSheet.absoluteFill,
+    padding: 8,
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(2, 6, 23, 0.25)',
+  },
+  reelPlayDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
-  },
-  savedBadge: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 10,
-    padding: 3,
-  },
-  cardContent: {
-    marginTop: 6,
-    paddingHorizontal: 4,
-  },
-  cardDate: {
-    fontSize: 10,
-    lineHeight: 12,
-  },
-  emptyContainer: {
-    flex: 1,
     justifyContent: 'center',
+    alignSelf: 'flex-end',
+  },
+  reelTitleTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  emptyBox: { alignItems: 'center', paddingVertical: 64, paddingHorizontal: 24 },
+  emptyIconWrap: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
     alignItems: 'center',
-    paddingVertical: 60,
+    justifyContent: 'center',
+    marginBottom: 14,
   },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptytext: {
-    fontSize: 14,
-    textAlign: 'center',
-    paddingHorizontal: 32,
-  },
+  emptyTitle: { fontSize: 16.5, fontWeight: '700', marginBottom: 6, textAlign: 'center' },
+  emptySub: { fontSize: 13.5, textAlign: 'center', lineHeight: 20 },
 });

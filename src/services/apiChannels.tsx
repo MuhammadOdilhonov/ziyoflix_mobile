@@ -7,7 +7,7 @@ export const getChannels = async (params = {}) => {
     const { data } = await apiService.get(`/channels/`, { params })
     return data
   } catch (err) {
-    console.error("getChannels error", err)
+    console.warn("getChannels error", err)
     throw err
   }
 }
@@ -18,7 +18,7 @@ export const getChannelAbout = async (slug) => {
     const { data } = await apiService.get(`/channels/${encodeURIComponent(slug)}/about/`)
     return data
   } catch (err) {
-    console.error("getChannelAbout error", err)
+    console.warn("getChannelAbout error", err)
     throw err
   }
 }
@@ -29,7 +29,7 @@ export const getChannelCourses = async (slug, params = {}) => {
     const { data } = await apiService.get(`/channels/${encodeURIComponent(slug)}/courses/`, { params })
     return data
   } catch (err) {
-    console.error("getChannelCourses error", err)
+    console.warn("getChannelCourses error", err)
     throw err
   }
 }
@@ -40,7 +40,7 @@ export const getChannelReels = async (slug, params = {}) => {
     const { data } = await apiService.get(`/channels/${encodeURIComponent(slug)}/reels/`, { params })
     return data
   } catch (err) {
-    console.error("getChannelReels error", err)
+    console.warn("getChannelReels error", err)
     throw err
   }
 }
@@ -51,7 +51,7 @@ export const subscribeChannel = async (slug) => {
     const { data } = await apiService.post(`/channels/${encodeURIComponent(slug)}/subscribe/`)
     return data
   } catch (err) {
-    console.error("subscribeChannel error", err)
+    console.warn("subscribeChannel error", err)
     throw err
   }
 }
@@ -62,7 +62,7 @@ export const unsubscribeChannel = async (slug) => {
     const { data } = await apiService.delete(`/channels/${encodeURIComponent(slug)}/unsubscribe/`)
     return data
   } catch (err) {
-    console.error("unsubscribeChannel error", err)
+    console.warn("unsubscribeChannel error", err)
     throw err
   }
 }
@@ -73,7 +73,7 @@ export const getSubscriptionStatus = async (slug) => {
     const { data } = await apiService.get(`/channels/${encodeURIComponent(slug)}/subscription-status/`)
     return data
   } catch (err) {
-    console.error("getSubscriptionStatus error", err)
+    console.warn("getSubscriptionStatus error", err)
     throw err
   }
 }
@@ -84,7 +84,7 @@ export const getMySubscriptions = async (params = {}) => {
     const { data } = await apiService.get(`/subscriptions/my/`, { params })
     return data
   } catch (err) {
-    console.error("getMySubscriptions error", err)
+    console.warn("getMySubscriptions error", err)
     throw err
   }
 }

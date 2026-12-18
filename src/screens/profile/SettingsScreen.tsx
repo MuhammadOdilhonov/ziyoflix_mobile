@@ -1,12 +1,11 @@
-// @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
-import React, { useEffect, useState } from 'react';
+// @ts-nocheck
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   TextInput,
   Switch,
   Alert,
@@ -14,36 +13,43 @@ import {
   Modal,
   ActivityIndicator,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useTheme } from '../../context/ThemeContext';
-import { useNavigation } from '@react-navigation/native';
-import { useAuth } from '../../context/AuthContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
+import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { profileSettingsAPI } from '../../services/apiProfileSettings';
-import { launchImageLibrary } from 'react-native-image-picker';
 import { devicesAPI } from '../../services/apiDevices';
-import apiService from '../../services/apiService';
+import apiService, { BaseUrlReels } from '../../services/apiService';
 
-// Helper function to parse device information
-const parseDeviceInfo = (device) => {
+type SectionKey =
+  | 'menu'
+  | 'profile'
+  | 'account'
+  | 'devices'
+  | 'notifications'
+  | 'privacy'
+  | 'general';
+
+function resolveAvatar(avatar?: string | null): string | null {
+  if (!avatar) return null;
+  if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('file://')) {
+    return avatar;
+  }
+  return avatar.startsWith('/') ? `${BaseUrlReels}${avatar}` : `${BaseUrlReels}/${avatar}`;
+}
+
+const parseDeviceInfo = (device: any) => {
   const { device_name, os, location } = device;
-
-  // If device_name contains bullet points, it's already formatted
-  // Format: "browser • os • location"
   if (device_name && device_name.includes('•')) {
-    const parts = device_name.split('•').map(p => p.trim());
-
-    // If we have 3 parts, device_name is complete
+    const parts = device_name.split('•').map((p: string) => p.trim());
     if (parts.length === 3) {
-      return {
-        displayName: parts[0], // browser/app name
-        displayOS: parts[1],   // OS info
-        displayLocation: parts[2], // location
-      };
+      return { displayName: parts[0], displayOS: parts[1], displayLocation: parts[2] };
     }
-    // If we have 2 parts, check what's missing
-    else if (parts.length === 2) {
-      // Usually: "browser • os" or "browser • location"
+    if (parts.length === 2) {
       return {
         displayName: parts[0],
         displayOS: parts[1],
@@ -51,24 +57,19 @@ const parseDeviceInfo = (device) => {
       };
     }
   }
-
-  // Fallback: use individual fields, but clean them
-  const displayOS = os && os !== device_name ? os : '';
-  const displayLocation = location && location !== 'Unknown' ? location : '';
-
   return {
-    displayName: device_name || 'Unknown Device',
-    displayOS,
-    displayLocation,
+    displayName: device_name || "Noma'lum qurilma",
+    displayOS: os && os !== device_name ? os : '',
+    displayLocation: location && location !== 'Unknown' ? location : '',
   };
 };
 
 export default function SettingsScreen() {
   const { theme, toggleTheme, isDarkMode } = useTheme();
-  const navigation = useNavigation();
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState('profile');
+  const navigation = useNavigation<any>();
+  const { user, logout } = useAuth();
 
+  const [section, setSection] = useState<SectionKey>('menu');
   const [profileData, setProfileData] = useState({
     firstName: '',
     lastName: '',
@@ -77,23 +78,28 @@ export default function SettingsScreen() {
     phone: '',
     location: '',
     birthDate: '',
-    website: '',
-    bio: '',
     avatar: '',
   });
+  const [originalProfileData, setOriginalProfileData] = useState<any>(null);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const [slugInfo, setSlugInfo] = useState({ slug: '', available: null, loading: false });
+  const [slugInfo, setSlugInfo] = useState({
+    slug: '',
+    available: null as boolean | null,
+    loading: false,
+    message: '',
+    original_slug: '',
+  });
   const [slugManual, setSlugManual] = useState(false);
   const [slugEditMode, setSlugEditMode] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [originalProfileData, setOriginalProfileData] = useState(null);
-  const [devices, setDevices] = useState([]);
+
+  const [devices, setDevices] = useState<any[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
 
-  // Modal State
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
-  const [logoutType, setLogoutType] = useState(null); // 'single' | 'all'
-  const [targetDeviceId, setTargetDeviceId] = useState(null);
+  const [logoutType, setLogoutType] = useState<'single' | 'all' | 'current' | null>(null);
+  const [targetDeviceId, setTargetDeviceId] = useState<any>(null);
   const [targetDeviceName, setTargetDeviceName] = useState('');
   const [logoutLoading, setLogoutLoading] = useState(false);
 
@@ -105,93 +111,22 @@ export default function SettingsScreen() {
     financialNotifications: true,
     systemNotifications: true,
     emailNotifications: true,
-    language: 'O\'zbekcha',
+    language: "O'zbekcha",
     timezone: 'Toshkent (UTC+5)',
-    currency: 'USD ($)',
-    dateFormat: 'DD/MM/YYYY',
+    currency: 'FixCoin',
+    dateFormat: 'DD.MM.YYYY',
     profileVisibility: 'Ommaviy',
     emailVisibility: false,
     phoneVisibility: false,
     locationVisibility: true,
   });
 
-  useEffect(() => {
-    loadUserData();
-    if (activeTab === 'devices') {
-      loadDevices();
-    }
-  }, [user, activeTab]);
-
-  useEffect(() => {
-    if (!slugEditMode) return;
-    const name = `${profileData.firstName} ${profileData.lastName}`.trim();
-    let cancelled = false;
-    if (name) {
-      setSlugInfo((s) => ({ ...s, loading: true }));
-      const timer = setTimeout(async () => {
-        try {
-          const res = await profileSettingsAPI.generateSlug(name);
-          if (!cancelled) {
-            if (res.success && res.data) {
-              setSlugInfo({
-                slug: res.data.slug,
-                available: !!res.data.available,
-                loading: false,
-                message: res.data.message || '',
-                original_slug: res.data.original_slug || ''
-              });
-              if (!slugManual) {
-                setProfileData((prev) => ({ ...prev, slug: res.data.slug }));
-              }
-            } else {
-              setSlugInfo((s) => ({ ...s, loading: false }));
-            }
-          }
-        } catch (e) {
-          if (!cancelled) setSlugInfo((s) => ({ ...s, loading: false }));
-        }
-      }, 400);
-      return () => { cancelled = true; clearTimeout(timer); };
-    } else {
-      setSlugInfo({ slug: '', available: null, loading: false, message: '', original_slug: '' });
-    }
-  }, [profileData.firstName, profileData.lastName, slugManual, slugEditMode]);
-
-  // Validate manual slug edits with the same API (using provided text)
-  useEffect(() => {
-    if (!slugManual || !slugEditMode) return;
-    const val = (profileData.slug || '').trim();
-    let cancelled = false;
-    if (val) {
-      setSlugInfo((s) => ({ ...s, loading: true }));
-      const timer = setTimeout(async () => {
-        try {
-          const res = await profileSettingsAPI.generateSlug(val);
-          if (!cancelled) {
-            setSlugInfo({
-              slug: res.data?.slug || val,
-              available: !!res.data?.available,
-              loading: false,
-              message: res.data?.message || '',
-              original_slug: res.data?.original_slug || ''
-            });
-          }
-        } catch (e) {
-          if (!cancelled) setSlugInfo((s) => ({ ...s, loading: false }));
-        }
-      }, 400);
-      return () => { cancelled = true; clearTimeout(timer); };
-    } else {
-      setSlugInfo({ slug: '', available: null, loading: false });
-    }
-  }, [profileData.slug, slugManual, slugEditMode]);
-
-  const loadUserData = async () => {
+  const loadUserData = useCallback(async () => {
     try {
       const res = await profileSettingsAPI.getProfile();
       if (res.success && res.data) {
         const d = res.data;
-        const data = {
+        const next = {
           firstName: d.first_name || '',
           lastName: d.last_name || '',
           slug: d.username || '',
@@ -199,364 +134,139 @@ export default function SettingsScreen() {
           phone: d.phone || '',
           location: d.location || '',
           birthDate: d.birth_date || '',
-          website: '',
-          bio: '',
           avatar: d.avatar || '',
         };
-        setProfileData(data);
-        setOriginalProfileData(data);
+        setProfileData(next);
+        setOriginalProfileData(next);
         return;
       }
-      const storedUser = await AsyncStorage.getItem('user');
-      if (storedUser) {
-        const userData = JSON.parse(storedUser);
-        const data = {
-          firstName: userData.first_name || '',
-          lastName: userData.last_name || '',
-          slug: userData.username || userData.slug || '',
-          email: userData.email || '',
-          phone: userData.phone || '',
-          location: userData.location || '',
-          birthDate: userData.birth_date || '',
-          website: userData.website || '',
-          bio: userData.bio || '',
-          avatar: userData.avatar || '',
+      const stored = await AsyncStorage.getItem('user');
+      if (stored) {
+        const u = JSON.parse(stored);
+        const next = {
+          firstName: u.first_name || '',
+          lastName: u.last_name || '',
+          slug: u.username || u.slug || '',
+          email: u.email || '',
+          phone: u.phone || '',
+          location: u.location || '',
+          birthDate: u.birth_date || '',
+          avatar: u.avatar || '',
         };
-        setProfileData(data);
-        setOriginalProfileData(data);
+        setProfileData(next);
+        setOriginalProfileData(next);
       }
     } catch (error) {
-      console.error('Error loading user data:', error);
+      console.warn('Error loading user settings data:', error);
     }
-  };
+  }, []);
 
-  const loadDevices = async () => {
+  const loadDevices = useCallback(async () => {
     try {
       setDevicesLoading(true);
       const res = await devicesAPI.getAllDevices();
-
-      // Get current persistent UUID logic
       const currentUuid = await devicesAPI.getOrCreateDeviceId();
-
       if (res.success && res.data) {
-        let list = [];
-        if (Array.isArray(res.data)) {
-          list = res.data;
-        } else if (res.data?.results) {
-          list = res.data.results;
-        }
-
-        // --- Robust "Current Device" Identification ---
-        // 1. Find by UUID
-        let currentDevice = list.find(d => d.device_id === currentUuid);
-
-        // 2. Fallback: Find by Name (if UUID match failed)
+        let list = Array.isArray(res.data) ? res.data : res.data?.results || [];
+        let currentDevice = list.find((d: any) => d.device_id === currentUuid);
         if (!currentDevice) {
-          try {
-            // We need to fetch local device info to compare names
-            const localInfo = await devicesAPI.getDeviceInfo();
-            if (localInfo && localInfo.device_name) {
-              currentDevice = list.find(d => d.device_name === localInfo.device_name);
-            }
-          } catch (e) {
-            console.log('Error getting local info for Settings device match:', e);
-          }
+          currentDevice = list.find((d: any) => d.is_current === true);
         }
-
-        // 3. Fallback: Find by 'is_current' flag from server
-        if (!currentDevice) {
-          currentDevice = list.find(d => d.is_current === true);
-        }
-
-        // 4. Fallback: Single device
         if (!currentDevice && list.length === 1) {
           currentDevice = list[0];
         }
-
-        console.log('SettingsScreen: Loaded Devices:', list.length);
-        if (currentDevice) {
-          console.log('SettingsScreen: Current Device Found:', currentDevice.id, currentDevice.device_name);
-        } else {
-          console.log('SettingsScreen: Current Device NOT found in list.');
-        }
-
-        // Mark the found device properly in the list
-        list = list.map(d => ({
+        list = list.map((d: any) => ({
           ...d,
-          pk: d.id, // Ensure primary key is clear
-          id: d.id,
-          // If we found a specific "currentDevice", mark it. Otherwise fallback to existing flag.
-          is_current: currentDevice ? (d.id === currentDevice.id) : !!d.is_current
+          pk: d.id,
+          is_current: currentDevice ? d.id === currentDevice.id : Boolean(d.is_current),
         }));
-
-        // Sort: current first, then active/created
-        list.sort((a, b) => {
-          if (a.is_current && !b.is_current) return -1;
-          if (!a.is_current && b.is_current) return 1;
-          return new Date(b.last_active || b.created_at || 0) - new Date(a.last_active || a.created_at || 0);
-        });
-
+        list.sort((a: any, b: any) => (a.is_current ? -1 : b.is_current ? 1 : 0));
         setDevices(list);
       }
     } catch (error) {
-      console.error('Error loading devices:', error);
+      console.warn('Error loading devices:', error);
     } finally {
       setDevicesLoading(false);
     }
-  };
+  }, []);
 
-  // --- Custom Logout Modal Logic ---
+  useEffect(() => {
+    loadUserData();
+    loadDevices();
+  }, [loadUserData, loadDevices, user]);
 
-  const handleLogoutDevice = (deviceDbId, deviceName, isCurrent) => {
-    console.log('Logout device clicked:', { deviceDbId, deviceName, isCurrent });
-    setTargetDeviceId(deviceDbId);
-    setTargetDeviceName(deviceName);
-
-    if (isCurrent) {
-      setLogoutType('current');
-    } else {
-      setLogoutType('single');
-    }
-
-    setLogoutModalVisible(true);
-  };
-
-  const handleLogoutAllDevices = () => {
-    setLogoutType('all');
-    setLogoutModalVisible(true);
-  };
-
-  const confirmLogout = async () => {
-    setLogoutLoading(true);
-
-    try {
-      if (logoutType === 'single' && targetDeviceId) {
-        // Single device logout
-        console.log('Logout single device:', targetDeviceId);
-        const res = await devicesAPI.logoutDevice(targetDeviceId);
-
-        if (res.success) {
-          setLogoutModalVisible(false);
-          setLogoutLoading(false);
-          setTimeout(() => {
-            loadDevices();
-            Alert.alert('Muvaffaqiyatli', res.data?.detail || 'Qurilmadan chiqildi');
-          }, 300);
-        } else {
-          setLogoutLoading(false);
-          Alert.alert('Xato', res.error || 'Qurilmadan chiqishda xatolik');
-        }
-      } else if (logoutType === 'all') {
-        // Logout all except current
-        const currentDevice = devices.find(d => d.is_current);
-        const payload = currentDevice?.id ? { current_device_id: currentDevice.id } : {};
-        const response = await apiService.post('/devices/logout-all/', payload);
-
-        setLogoutModalVisible(false);
-        setLogoutLoading(false);
-        setTimeout(() => {
-          loadDevices();
-          Alert.alert('Muvaffaqiyatli', response.data?.detail || 'Barcha qurilmalardan chiqildi');
-        }, 300);
-      } else if (logoutType === 'current') {
-        // CURRENT DEVICE LOGOUT (App Logout)
-        console.log('Processing App Logout Sequence...');
-
-        // 1. Loading Start (Modal must persist)
-        setLogoutLoading(true);
-
-        try {
-          // 2. "/devices/ keladi" - Explicitly fetch devices first
-          console.log('Step 1: Fetching all devices...');
-          const devicesRes = await devicesAPI.getAllDevices();
-
-          let targetDbId = null;
-          if (devicesRes.success && devicesRes.data?.results) {
-            const localUuid = await devicesAPI.getOrCreateDeviceId();
-            const match = devicesRes.data.results.find(d => d.device_id === localUuid);
-            if (match) targetDbId = match.id;
-          }
-
-          // 3. "logoutDevice bo'lsin" - Server Delete (Wait)
-          if (targetDbId) {
-            console.log('Step 2: Deleting device from server:', targetDbId);
-            try {
-              const logoutRes = await devicesAPI.logoutDevice(targetDbId);
-              if (!logoutRes.success) {
-                console.warn('Server logout warning:', logoutRes.error);
-              }
-            } catch (e) {
-              console.warn('Backend delete failed, continuing logic:', e);
-            }
-          } else {
-            console.log('Device ID not found on server, skipping delete.');
-          }
-
-          // 4. "AsyncStorage bu o'chirilsin" - Clear Storage
-          console.log('Step 3: Cleaning Local Storage...');
-          const isDarkMode = await AsyncStorage.getItem('isDarkMode');
-          const themePreference = await AsyncStorage.getItem('themePreference');
-          const introSeen = await AsyncStorage.getItem('intro_seen');
-
-          await AsyncStorage.clear();
-
-          // Restore settings
-          if (isDarkMode !== null) await AsyncStorage.setItem('isDarkMode', isDarkMode);
-          if (themePreference !== null) await AsyncStorage.setItem('themePreference', themePreference);
-          if (introSeen !== null) await AsyncStorage.setItem('intro_seen', introSeen);
-
-          // 5. "Chiqsin" - Navigation
-          console.log('Step 4: Navigating...');
-          setLogoutLoading(false);
-          setLogoutModalVisible(false);
-
-          navigation.reset({
-            index: 0,
-            routes: [{ name: 'Login' }],
+  // Auto slug check
+  useEffect(() => {
+    if (!slugEditMode || !slugManual) return;
+    const val = (profileData.slug || '').trim();
+    if (!val) return;
+    let cancelled = false;
+    setSlugInfo((s) => ({ ...s, loading: true }));
+    const timer = setTimeout(async () => {
+      try {
+        const res = await profileSettingsAPI.generateSlug(val);
+        if (!cancelled) {
+          setSlugInfo({
+            slug: res.data?.slug || val,
+            available: Boolean(res.data?.available),
+            loading: false,
+            message: res.data?.message || '',
+            original_slug: res.data?.original_slug || '',
           });
-
-          setTimeout(() => {
-            Alert.alert('Muvaffaqiyat', 'Siz muvaffaqiyatli chiqdiz');
-          }, 500);
-
-        } catch (err) {
-          console.error('Logout Sequence Critical Error:', err);
-          // Fallback
-          setLogoutLoading(false);
-          setLogoutModalVisible(false);
-          await AsyncStorage.clear();
-          navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
         }
+      } catch {
+        if (!cancelled) setSlugInfo((s) => ({ ...s, loading: false }));
       }
-    } catch (error) {
-      console.error('Logout error:', error);
-      setLogoutLoading(false);
-      setLogoutModalVisible(false);
-      // Fallback cleanup if something catastrophic happens
-      await AsyncStorage.clear();
-      navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
-    }
-  };
-
-  const renderLogoutModal = () => {
-    const isSingle = logoutType === 'single';
-    const isAll = logoutType === 'all';
-    const isCurrent = logoutType === 'current';
-
-    let title, desc, iconName;
-
-    if (isSingle) {
-      title = 'Qurilmadan chiqish';
-      desc = `Siz rostan ham "${targetDeviceName}" qurilmasidan chiqmoqchimisiz?`;
-      iconName = 'log-out-outline';
-    } else if (isAll) {
-      title = 'Barcha qurilmalardan chiqish';
-      desc = 'Joriy qurilmadan tashqari barcha qurilmalar tizimdan chiqariladi. Davom etasizmi?';
-      iconName = 'warning-outline';
-    } else if (isCurrent) {
-      title = 'Ilovadan chiqish';
-      desc = 'Siz rostan ham ilovadan chiqmoqchimisiz? Barcha ma\'lumotlaringiz o\'chiriladi.';
-      iconName = 'exit-outline';
-    }
-
-    const iconColor = '#ef4444';
-
-    return (
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={logoutModalVisible}
-        onRequestClose={() => !logoutLoading && setLogoutModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalContainer, { backgroundColor: theme.cardBackground || '#1e293b', borderColor: theme.border }]}>
-            <View style={[styles.modalIconContainer, { backgroundColor: '#fee2e2' }]}>
-              <Ionicons name={iconName} size={32} color={iconColor} />
-            </View>
-
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>
-            <Text style={[styles.modalDesc, { color: theme.secondaryText }]}>{desc}</Text>
-
-            {logoutLoading ? (
-              <View style={styles.modalLoadingContainer}>
-                <ActivityIndicator size="large" color={theme.primary} />
-                <Text style={[styles.modalLoadingText, { color: theme.secondaryText }]}>
-                  Chiqilmoqda...
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.modalButtons}>
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.modalCancelButton, { borderColor: theme.border }]}
-                  onPress={() => setLogoutModalVisible(false)}
-                >
-                  <Text style={[styles.modalButtonText, { color: theme.text }]}>Bekor qilish</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.modalConfirmButton]}
-                  onPress={confirmLogout}
-                >
-                  <Text style={[styles.modalButtonText, { color: '#fff' }]}>Chiqish</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
-    );
-  };
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [profileData.slug, slugEditMode, slugManual]);
 
   const pickImage = async () => {
     if (!isEditMode) {
-      Alert.alert('Xabar', 'Rasmni o\'zgartirish uchun avval "Tahrirlash" tugmasini bosing.');
+      setIsEditMode(true);
+      setSlugEditMode(true);
+    }
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Ruxsat kerak', "Rasm tanlash uchun galereyaga ruxsat bering.");
       return;
     }
-
-    const result = await launchImageLibrary({
-      mediaType: 'photo',
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
       quality: 0.8,
-      selectionLimit: 1,
     });
-
-    if (result.didCancel) return;
-    if (result.errorCode) {
-      Alert.alert('Xatolik', result.errorMessage || 'Rasmni tanlab bo\'lmadi');
-      return;
-    }
-    if (result.assets && result.assets[0]?.uri) {
-      setProfileData({ ...profileData, avatar: result.assets[0].uri });
+    if (!result.canceled && result.assets?.[0]?.uri) {
+      setProfileData((prev) => ({ ...prev, avatar: result.assets[0].uri }));
     }
   };
 
   const toggleEditMode = () => {
-    if (isEditMode) {
-      // Cancel - revert to original data
-      if (originalProfileData) {
-        setProfileData({ ...originalProfileData });
-      }
+    if (isEditMode && originalProfileData) {
+      setProfileData({ ...originalProfileData });
       setSlugEditMode(false);
       setSlugManual(false);
       setSlugInfo({ slug: '', available: null, loading: false, message: '', original_slug: '' });
     } else {
-      // Enter edit mode
       setSlugEditMode(true);
     }
-    setIsEditMode(!isEditMode);
+    setIsEditMode((p) => !p);
   };
 
-  const handleSave = async () => {
+  const handleSaveProfile = async () => {
+    if (!profileData.firstName?.trim() || !profileData.lastName?.trim() || !profileData.email?.trim() || !profileData.slug?.trim()) {
+      Alert.alert('Xato', 'Ism, familiya, slug va email majburiy.');
+      return;
+    }
+    if (slugInfo.available === false) {
+      Alert.alert('Xato', 'Ushbu slug band. Iltimos, boshqasini tanlang.');
+      return;
+    }
     try {
-      // Optional simple validation
-      if (!profileData.firstName?.trim() || !profileData.lastName?.trim() || !profileData.email?.trim() || !profileData.slug?.trim()) {
-        Alert.alert('Xato', 'Ism, familiya, slug va email majburiy.');
-        return;
-      }
-      if (slugInfo.available === false) {
-        Alert.alert('Xato', 'Ushbu slug band. Iltimos, boshqasini tanlang.');
-        return;
-      }
-
+      setSaving(true);
       const res = await profileSettingsAPI.updateProfile({
         first_name: profileData.firstName,
         last_name: profileData.lastName,
@@ -568,560 +278,830 @@ export default function SettingsScreen() {
         slug_profile_name: `${profileData.firstName} ${profileData.lastName}`.trim() || undefined,
         avatar: profileData.avatar || undefined,
       });
-
       if (res.success) {
         Alert.alert('Muvaffaqiyatli', 'Profil yangilandi');
         setOriginalProfileData({ ...profileData });
         setIsEditMode(false);
         setSlugEditMode(false);
         setSlugManual(false);
-        setSlugInfo({ slug: '', available: null, loading: false, message: '', original_slug: '' });
       } else {
         Alert.alert('Xato', res.error || 'Profilni yangilashda xatolik');
       }
-    } catch (e) {
-      Alert.alert('Xato', e.message || 'Profilni yangilashda xatolik');
+    } catch (e: any) {
+      Alert.alert('Xato', e?.message || 'Profilni yangilashda xatolik');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const renderTabBar = () => (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar}>
-      {[
-        { key: 'profile', icon: 'person', label: 'Profil' },
-        { key: 'account', icon: 'lock-closed', label: 'Hisob' },
-        { key: 'devices', icon: 'phone-portrait', label: 'Qurilmalar' },
-        { key: 'notifications', icon: 'notifications', label: 'Bildirishnoma' },
-        { key: 'general', icon: 'settings', label: 'Umumiy' },
-        { key: 'privacy', icon: 'shield-checkmark', label: 'Maxfiylik' },
-      ].map((tab) => (
-        <TouchableOpacity
-          key={tab.key}
-          style={[styles.tab, activeTab === tab.key && { backgroundColor: theme.primary }]}
-          onPress={() => setActiveTab(tab.key)}
-        >
-          <Ionicons name={tab.icon} size={16} color={activeTab === tab.key ? '#fff' : theme.text} />
-          <Text style={[styles.tabText, { color: activeTab === tab.key ? '#fff' : theme.text }]}>
-            {tab.label}
+  const confirmLogout = async () => {
+    setLogoutLoading(true);
+    try {
+      if (logoutType === 'single' && targetDeviceId) {
+        const res = await devicesAPI.logoutDevice(targetDeviceId);
+        setLogoutModalVisible(false);
+        setLogoutLoading(false);
+        if (res.success) {
+          loadDevices();
+          Alert.alert('Muvaffaqiyatli', res.data?.detail || 'Qurilmadan chiqildi');
+        } else {
+          Alert.alert('Xato', res.error || "Chiqishda xatolik");
+        }
+      } else if (logoutType === 'all') {
+        const currentDevice = devices.find((d) => d.is_current);
+        const payload = currentDevice?.id ? { current_device_id: currentDevice.id } : {};
+        const response = await apiService.post('/devices/logout-all/', payload);
+        setLogoutModalVisible(false);
+        setLogoutLoading(false);
+        loadDevices();
+        Alert.alert('Muvaffaqiyatli', response.data?.detail || 'Barcha qurilmalardan chiqildi');
+      } else if (logoutType === 'current') {
+        const deviceId = await devicesAPI.getCurrentDeviceDbId();
+        if (deviceId) {
+          await devicesAPI.logoutDevice(deviceId).catch(() => {});
+        }
+        const keys = await AsyncStorage.getAllKeys();
+        const keep = ['alreadyLaunched', 'theme', 'theme_preference', 'ziyo_flix_device_id'];
+        const remove = keys.filter((k) => !keep.includes(k));
+        if (remove.length) await AsyncStorage.multiRemove(remove);
+        setLogoutLoading(false);
+        setLogoutModalVisible(false);
+        logout();
+      }
+    } catch (error) {
+      console.warn('Logout sequence warning:', error);
+      setLogoutLoading(false);
+      setLogoutModalVisible(false);
+    }
+  };
+
+  const sectionTitleMap: Record<SectionKey, string> = {
+    menu: 'Sozlamalar',
+    profile: "Shaxsiy ma'lumotlar",
+    account: 'Hisob va Xavfsizlik',
+    devices: 'Ulangan qurilmalar',
+    notifications: 'Bildirishnoma sozlamalari',
+    privacy: 'Maxfiylik',
+    general: 'Til va mintaqa',
+  };
+
+  const avatarUri = resolveAvatar(profileData.avatar);
+  const displayFullName =
+    [profileData.firstName, profileData.lastName].filter(Boolean).join(' ').trim() ||
+    profileData.slug ||
+    'Foydalanuvchi';
+
+  const handleBack = () => {
+    if (section !== 'menu') {
+      setIsEditMode(false);
+      setSection('menu');
+    } else {
+      navigation.goBack();
+    }
+  };
+
+  const renderSettingNavRow = ({
+    icon,
+    iconBg,
+    title,
+    subtitle,
+    badge,
+    onPress,
+    isLast = false,
+  }: any) => (
+    <TouchableOpacity
+      activeOpacity={0.78}
+      onPress={onPress}
+      style={[
+        styles.groupRow,
+        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+      ]}
+    >
+      <View style={[styles.squircleIcon, { backgroundColor: iconBg }]}>
+        <Feather name={icon} size={17} color="#ffffff" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+        {Boolean(subtitle) && (
+          <Text style={[styles.rowSub, { color: theme.secondaryText }]} numberOfLines={1}>
+            {subtitle}
           </Text>
-        </TouchableOpacity>
-      ))}
-    </ScrollView>
+        )}
+      </View>
+      {Boolean(badge) && (
+        <View style={styles.rowBadge}>
+          <Text style={styles.rowBadgeText}>{badge}</Text>
+        </View>
+      )}
+      <Feather name="chevron-right" size={18} color={theme.secondaryText} />
+    </TouchableOpacity>
   );
 
-  const renderInput = (label, value, onChange, props = {}) => (
-    <View style={styles.inputGroup}>
-      <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
-      <TextInput
-        style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-        value={value}
-        onChangeText={onChange}
-        placeholderTextColor={theme.text}
-        {...props}
-      />
-    </View>
-  );
-
-  const renderSwitch = (title, subtitle, value, onChange) => (
-    <View style={styles.settingRow}>
-      <View style={styles.settingInfo}>
-        <Text style={[styles.settingLabel, { color: theme.text }]}>{title}</Text>
-        {subtitle && <Text style={[styles.settingtext, { color: theme.text }]}>{subtitle}</Text>}
+  const renderSwitchRow = (title: string, desc: string, val: boolean, onChange: (v: boolean) => void, isLast = false) => (
+    <View
+      style={[
+        styles.groupRow,
+        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+      ]}
+    >
+      <View style={{ flex: 1, paddingRight: 10 }}>
+        <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.rowSub, { color: theme.secondaryText }]}>{desc}</Text>
       </View>
       <Switch
-        value={value}
+        value={val}
         onValueChange={onChange}
         trackColor={{ false: theme.border, true: theme.primary }}
-        thumbColor="#fff"
       />
     </View>
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      {/* Fixed Modern Header */}
       <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={theme.text} />
+        <TouchableOpacity
+          onPress={handleBack}
+          style={[styles.headerBackBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+        >
+          <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Sozlamalar</Text>
-        <View style={styles.backButton} />
+
+        <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
+          {sectionTitleMap[section]}
+        </Text>
+
+        {section === 'profile' ? (
+          <TouchableOpacity
+            onPress={toggleEditMode}
+            style={[
+              styles.editPillBtn,
+              { backgroundColor: isEditMode ? 'rgba(239,68,68,0.16)' : 'rgba(16,185,129,0.16)' },
+            ]}
+          >
+            <Feather
+              name={isEditMode ? 'x' : 'edit-2'}
+              size={14}
+              color={isEditMode ? '#ef4444' : theme.primary}
+            />
+            <Text style={[styles.editPillText, { color: isEditMode ? '#ef4444' : theme.primary }]}>
+              {isEditMode ? 'Bekor' : 'Tahrirlash'}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={{ width: 40 }} />
+        )}
       </View>
 
-      {renderTabBar()}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {/* MAIN MENU HUB (Telegram / iOS Settings style) */}
+        {section === 'menu' && (
+          <View style={{ gap: 18 }}>
+            {/* Top Identity Card */}
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => setSection('profile')}
+              style={[styles.identityCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+            >
+              {avatarUri ? (
+                <Image source={{ uri: avatarUri }} style={styles.menuAvatar} />
+              ) : (
+                <View style={[styles.menuAvatar, { backgroundColor: theme.primary }]}>
+                  <Text style={styles.menuAvatarInitial}>
+                    {displayFullName.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
 
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {activeTab === 'profile' && (
-          <View style={styles.tabContent}>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Profil ma'lumotlari</Text>
-              <TouchableOpacity
-                style={[styles.editModeButton, { backgroundColor: isEditMode ? '#ef4444' : theme.primary }]}
-                onPress={toggleEditMode}
-              >
-                <Ionicons name={isEditMode ? 'close-circle' : 'pencil'} size={16} color="#fff" />
-                <Text style={styles.editModeButtonText}>{isEditMode ? 'Bekor qilish' : 'Tahrirlash'}</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.avatarContainer}>
-              <View style={[styles.avatarCircle, { backgroundColor: theme.primary }]}>
-                {profileData.avatar ? (
-                  <Image source={{ uri: profileData.avatar }} style={styles.avatarImage} />
-                ) : (
-                  <Ionicons name="person" size={48} color="#fff" />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.identityName, { color: theme.text }]} numberOfLines={1}>
+                  {displayFullName}
+                </Text>
+                <Text style={[styles.identityHandle, { color: theme.primary }]} numberOfLines={1}>
+                  @{profileData.slug || 'user'}
+                </Text>
+                {Boolean(profileData.email) && (
+                  <Text style={[styles.identityEmail, { color: theme.secondaryText }]} numberOfLines={1}>
+                    {profileData.email}
+                  </Text>
                 )}
               </View>
-              <TouchableOpacity
-                style={[styles.editButton, { backgroundColor: theme.primary }]}
-                onPress={pickImage}
-              >
-                <Ionicons name="pencil" size={16} color="#fff" />
-                <Text style={styles.editButtonText}>Tahrirlash</Text>
-              </TouchableOpacity>
-            </View>
-            {isEditMode ? (
-              <>
-                {renderInput('Ism *', profileData.firstName, (text) => setProfileData({ ...profileData, firstName: text }), { placeholder: 'Ismingizni kiriting' })}
-                {renderInput('Familiya *', profileData.lastName, (text) => setProfileData({ ...profileData, lastName: text }), { placeholder: 'Familiyangizni kiriting' })}
 
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.text }]}>Slug *</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                    value={profileData.slug}
-                    onChangeText={(text) => { setSlugManual(true); setProfileData({ ...profileData, slug: text }); }}
-                    placeholderTextColor={theme.text}
-                    placeholder="teacher-azam"
-                    autoCapitalize="none"
+              <Feather name="chevron-right" size={20} color={theme.secondaryText} />
+            </TouchableOpacity>
+
+            {/* Group 1: Account & Devices */}
+            <View>
+              <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>HISOB VA QURILMALAR</Text>
+              <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                {renderSettingNavRow({
+                  icon: 'user',
+                  iconBg: '#10b981',
+                  title: "Shaxsiy ma'lumotlar",
+                  subtitle: 'Ism, telefon, avatar va slug',
+                  onPress: () => setSection('profile'),
+                })}
+                {renderSettingNavRow({
+                  icon: 'shield',
+                  iconBg: '#6366f1',
+                  title: 'Hisob va Xavfsizlik',
+                  subtitle: 'Parol va ikki bosqichli himoya',
+                  onPress: () => setSection('account'),
+                })}
+                {renderSettingNavRow({
+                  icon: 'smartphone',
+                  iconBg: '#0ea5e9',
+                  title: 'Ulangan qurilmalar',
+                  subtitle: 'Faol sessiyalar boshqaruvi',
+                  badge: devices.length > 0 ? `${devices.length} ta` : undefined,
+                  onPress: () => setSection('devices'),
+                  isLast: true,
+                })}
+              </View>
+            </View>
+
+            {/* Group 2: App & Privacy */}
+            <View>
+              <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>ILOVA VA MAXFIYLIK</Text>
+              <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                {/* Inline Dark Mode Switch */}
+                <View style={[styles.groupRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }]}>
+                  <View style={[styles.squircleIcon, { backgroundColor: '#1e293b' }]}>
+                    <Feather name={isDarkMode ? 'moon' : 'sun'} size={17} color="#facc15" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>Tungi rejim</Text>
+                    <Text style={[styles.rowSub, { color: theme.secondaryText }]}>
+                      {isDarkMode ? "Qorong'i ko'rinish yoqilgan" : "Yorug' ko'rinish yoqilgan"}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={isDarkMode}
+                    onValueChange={toggleTheme}
+                    trackColor={{ false: theme.border, true: theme.primary }}
                   />
-                  {slugInfo.slug ? (
-                    <View style={styles.slugFeedback}>
-                      <Text style={[styles.slugText, { color: slugInfo.available === true ? '#10b981' : slugInfo.available === false ? '#ef4444' : theme.secondaryText }]}>
-                        {slugInfo.loading ? 'Tekshirilmoqda...' : slugInfo.message || (slugInfo.available === true ? `"${slugInfo.slug}" mavjud` : slugInfo.available === false ? `"${slugInfo.original_slug || slugInfo.slug}" band${slugInfo.slug !== slugInfo.original_slug ? `, "${slugInfo.slug}" taklif qilinadi` : ''}` : '')}
+                </View>
+
+                {renderSettingNavRow({
+                  icon: 'bell',
+                  iconBg: '#f59e0b',
+                  title: 'Bildirishnomalar',
+                  subtitle: 'Dars, vazifa va tizim xabarlari',
+                  onPress: () => setSection('notifications'),
+                })}
+                {renderSettingNavRow({
+                  icon: 'lock',
+                  iconBg: '#ec4899',
+                  title: 'Maxfiylik',
+                  subtitle: "Profil va aloqa ma'lumotlari ko'rinishi",
+                  onPress: () => setSection('privacy'),
+                })}
+                {renderSettingNavRow({
+                  icon: 'globe',
+                  iconBg: '#14b8a6',
+                  title: 'Til va mintaqa',
+                  subtitle: `${settings.language} • ${settings.currency}`,
+                  onPress: () => setSection('general'),
+                  isLast: true,
+                })}
+              </View>
+            </View>
+
+            {/* Sign out button */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                setLogoutType('current');
+                setLogoutModalVisible(true);
+              }}
+              style={[styles.logoutBtn, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: 'rgba(239, 68, 68, 0.35)' }]}
+            >
+              <Feather name="log-out" size={18} color="#ef4444" />
+              <Text style={styles.logoutBtnText}>Ilovadan chiqish</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* SUB-SECTION: PERSONAL INFO */}
+        {section === 'profile' && (
+          <View style={{ gap: 16 }}>
+            <View style={styles.profilePhotoCenter}>
+              <TouchableOpacity activeOpacity={0.85} onPress={pickImage} style={styles.photoCircleWrap}>
+                {avatarUri ? (
+                  <Image source={{ uri: avatarUri }} style={styles.photoCircle} />
+                ) : (
+                  <View style={[styles.photoCircle, { backgroundColor: theme.primary }]}>
+                    <Text style={styles.photoInitial}>{displayFullName.charAt(0).toUpperCase()}</Text>
+                  </View>
+                )}
+                <View style={[styles.cameraFloatingBadge, { borderColor: theme.background }]}>
+                  <Feather name="camera" size={14} color="#fff" />
+                </View>
+              </TouchableOpacity>
+              <Text style={[styles.photoHint, { color: theme.secondaryText }]}>
+                Rasmni o'zgartirish uchun ustiga bosing
+              </Text>
+            </View>
+
+            <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border, padding: 14, gap: 12 }]}>
+              {[
+                { label: 'Ism *', key: 'firstName', placeholder: 'Ismingiz' },
+                { label: 'Familiya *', key: 'lastName', placeholder: 'Familiyangiz' },
+                { label: 'Slug (username) *', key: 'slug', placeholder: 'username', isSlug: true },
+                { label: 'Email *', key: 'email', placeholder: 'email@example.com' },
+                { label: 'Telefon', key: 'phone', placeholder: '+998...' },
+                { label: 'Joylashuv', key: 'location', placeholder: 'Shahar / Viloyat' },
+              ].map((field) => (
+                <View key={field.key} style={styles.fieldBlock}>
+                  <Text style={[styles.fieldLabel, { color: theme.secondaryText }]}>{field.label}</Text>
+                  {isEditMode ? (
+                    <TextInput
+                      value={(profileData as any)[field.key]}
+                      onChangeText={(txt) => {
+                        if (field.isSlug) setSlugManual(true);
+                        setProfileData((p) => ({ ...p, [field.key]: txt }));
+                      }}
+                      placeholder={field.placeholder}
+                      placeholderTextColor={theme.placeholderText}
+                      style={[
+                        styles.fieldInput,
+                        { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.inputText },
+                      ]}
+                    />
+                  ) : (
+                    <View style={[styles.fieldReadOnly, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Text style={[styles.fieldValueText, { color: theme.text }]}>
+                        {(profileData as any)[field.key] || '—'}
                       </Text>
                     </View>
-                  ) : null}
+                  )}
+                  {field.isSlug && slugEditMode && slugInfo.available !== null && (
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: slugInfo.available ? '#10b981' : '#ef4444' }}>
+                      {slugInfo.available ? '✓ Ushbu slug bo‘sh' : '✗ Bu slug band'}
+                    </Text>
+                  )}
                 </View>
-                {renderInput('Email *', profileData.email, (text) => setProfileData({ ...profileData, email: text }), { placeholder: 'email@example.com', keyboardType: 'email-address' })}
-                {renderInput('Telefon', profileData.phone, (text) => setProfileData({ ...profileData, phone: text }), { placeholder: '+998901234567', keyboardType: 'phone-pad' })}
-                {renderInput('Joylashuv', profileData.location, (text) => setProfileData({ ...profileData, location: text }), { placeholder: 'Toshkent, O\'zbekiston' })}
+              ))}
+            </View>
 
-                <TouchableOpacity style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={handleSave}>
-                  <Text style={styles.saveButtonText}>Saqlash</Text>
-                </TouchableOpacity>
-              </>
-            ) : (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.text }]}>Ism *</Text>
-                  <View style={[styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.readOnlyText, { color: theme.text }]}>{profileData.firstName || '-'}</Text>
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.text }]}>Familiya *</Text>
-                  <View style={[styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.readOnlyText, { color: theme.text }]}>{profileData.lastName || '-'}</Text>
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.text }]}>Slug *</Text>
-                  <View style={[styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.readOnlyText, { color: theme.text }]}>{profileData.slug || '-'}</Text>
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.text }]}>Email *</Text>
-                  <View style={[styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.readOnlyText, { color: theme.text }]}>{profileData.email || '-'}</Text>
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.text }]}>Telefon</Text>
-                  <View style={[styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.readOnlyText, { color: theme.text }]}>{profileData.phone || '-'}</Text>
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.text }]}>Joylashuv</Text>
-                  <View style={[styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.readOnlyText, { color: theme.text }]}>{profileData.location || '-'}</Text>
-                  </View>
-                </View>
-              </>
+            {isEditMode && (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleSaveProfile}
+                disabled={saving}
+                style={[styles.primarySaveBtn, { backgroundColor: theme.primary }]}
+              >
+                {saving ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Feather name="check" size={18} color="#fff" />
+                    <Text style={styles.primarySaveText}>O'zgarishlarni saqlash</Text>
+                  </>
+                )}
+              </TouchableOpacity>
             )}
           </View>
         )}
 
-        {activeTab === 'account' && (
-          <View style={styles.tabContent}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Hisob sozlamalari</Text>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Parolni o'zgartirish</Text>
-              {renderInput('Joriy parol', '', () => { }, { placeholder: '••••••••', secureTextEntry: true })}
-              {renderInput('Yangi parol', '', () => { }, { placeholder: '••••••••', secureTextEntry: true })}
-              {renderInput('Yangi parolni tasdiqlang', '', () => { }, { placeholder: '••••••••', secureTextEntry: true })}
-              <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.primary }]}>
-                <Ionicons name="lock-closed" size={18} color="#fff" />
-                <Text style={styles.primaryButtonText}>Parolni o'zgartirish</Text>
+        {/* SUB-SECTION: ACCOUNT & SECURITY */}
+        {section === 'account' && (
+          <View style={{ gap: 16 }}>
+            <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border, padding: 14, gap: 12 }]}>
+              <Text style={[styles.subCardHeading, { color: theme.text }]}>Parolni yangilash</Text>
+              <TextInput
+                secureTextEntry
+                placeholder="Joriy parol"
+                placeholderTextColor={theme.placeholderText}
+                style={[styles.fieldInput, { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.inputText }]}
+              />
+              <TextInput
+                secureTextEntry
+                placeholder="Yangi parol"
+                placeholderTextColor={theme.placeholderText}
+                style={[styles.fieldInput, { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.inputText }]}
+              />
+              <TouchableOpacity
+                style={[styles.primarySaveBtn, { backgroundColor: theme.primary }]}
+                onPress={() => Alert.alert("Ma'lumot", 'Parol yangilash veb-panel bilan sinxron ishlaydi')}
+              >
+                <Text style={styles.primarySaveText}>Parolni saqlash</Text>
               </TouchableOpacity>
             </View>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Xavfsizlik</Text>
-              {renderSwitch('Ikki bosqichli autentifikatsiya', 'Hisobingizni qo\'shimcha himoya qiling', settings.twoFactorAuth, (v) => setSettings({ ...settings, twoFactorAuth: v }))}
-            </View>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Bildirishnomalar</Text>
-              {renderSwitch('Email bildirishnomalar', 'Muhim voqealar haqida email orqali xabar eting', settings.emailNotifications, (v) => setSettings({ ...settings, emailNotifications: v }))}
+
+            <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              {renderSwitchRow(
+                'Ikki bosqichli autentifikatsiya',
+                'Hisobga kirishda qo‘shimcha himoya',
+                settings.twoFactorAuth,
+                (v) => setSettings({ ...settings, twoFactorAuth: v }),
+              )}
+              {renderSwitchRow(
+                'Email xavfsizlik xabarlari',
+                'Yangi qurilmadan kirilganda ogohlantirish',
+                settings.emailNotifications,
+                (v) => setSettings({ ...settings, emailNotifications: v }),
+                true,
+              )}
             </View>
           </View>
         )}
 
-        {activeTab === 'devices' && (
-          <View style={styles.tabContent}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Ulangan qurilmalar</Text>
-            <Text style={[styles.sectionDesc, { color: theme.secondaryText }]}>
-              Hisobingizga ulangan barcha qurilmalar ro'yxati
-            </Text>
-
+        {/* SUB-SECTION: DEVICES */}
+        {section === 'devices' && (
+          <View style={{ gap: 12 }}>
             {devicesLoading ? (
-              <Text style={[styles.sectionDesc, { color: theme.secondaryText, textAlign: 'center', marginTop: 20 }]}>
-                Yuklanmoqda...
-              </Text>
+              <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 32 }} />
             ) : devices.length === 0 ? (
-              <Text style={[styles.sectionDesc, { color: theme.secondaryText, textAlign: 'center', marginTop: 20 }]}>
-                Hech qanday qurilma topilmadi
-              </Text>
+              <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border, padding: 24, alignItems: 'center' }]}>
+                <Feather name="smartphone" size={32} color={theme.secondaryText} />
+                <Text style={[styles.rowTitle, { color: theme.text, marginTop: 8 }]}>Qurilmalar topilmadi</Text>
+              </View>
             ) : (
-              <>
-                {devices.map((device) => {
-                  const iconName = device.device_type === 'mobile' ? 'phone-portrait' :
-                    device.device_type === 'tablet' ? 'tablet-portrait' : 'laptop';
-
-                  // Parse device info to avoid duplication
-                  const { displayName, displayOS, displayLocation } = parseDeviceInfo(device);
-
-                  return (
-                    <View
-                      key={device.id}
-                      style={[
-                        styles.deviceCard,
-                        device.is_current && styles.currentDevice,
-                        {
-                          backgroundColor: device.is_current ? (isDarkMode ? '#1e3a8a20' : '#eff6ff') : theme.card,
-                          borderColor: device.is_current ? '#3b82f6' : theme.border,
-                          borderWidth: device.is_current ? 2 : 1,
-                          // Add shadow/elevation for current device to pop
-                          shadowColor: device.is_current ? '#3b82f6' : '#000',
-                          shadowOffset: { width: 0, height: 2 },
-                          shadowOpacity: device.is_current ? 0.15 : 0,
-                          shadowRadius: 4,
-                          elevation: device.is_current ? 2 : 0,
-                        }
-                      ]}
-                    >
-                      <View style={styles.deviceHeader}>
-                        <View style={[
-                          styles.deviceIconContainer,
-                          {
-                            backgroundColor: device.is_current ? '#3b82f620' : (theme.secondaryText + '20')
-                          }
-                        ]}>
-                          <Ionicons
-                            name={iconName}
-                            size={28}
-                            color={device.is_current ? '#3b82f6' : theme.secondaryText}
-                          />
-                        </View>
-                        <View style={styles.deviceInfo}>
-                          <View style={styles.deviceTitleRow}>
-                            <Text style={[styles.deviceName, { color: theme.text }]}>{displayName}</Text>
-                            {device.is_current && (
-                              <View style={[styles.currentBadge, { backgroundColor: '#3b82f6' }]}>
-                                <Text style={styles.currentBadgeText}>Joriy</Text>
-                              </View>
-                            )}
-                          </View>
-                          {(displayOS || displayLocation) && (
-                            <Text style={[styles.deviceDetails, { color: theme.secondaryText }]}>
-                              {[displayOS, displayLocation].filter(Boolean).join(' • ')}
-                            </Text>
-                          )}
-                          {device.browser && device.browser !== displayName && (
-                            <Text style={[styles.deviceDetails, { color: theme.secondaryText }]}>
-                              {device.browser}
-                            </Text>
-                          )}
-                          <Text style={[styles.deviceTime, { color: device.is_current ? '#3b82f6' : theme.secondaryText }]}>
-                            Oxirgi faollik: {device.is_current ? 'Hozir online' : (device.activity_status || 'Noma\'lum')}
-                          </Text>
-                        </View>
+              devices.map((device) => {
+                const { displayName, displayOS, displayLocation } = parseDeviceInfo(device);
+                return (
+                  <View
+                    key={device.id}
+                    style={[
+                      styles.deviceCard,
+                      {
+                        backgroundColor: theme.cardBackground,
+                        borderColor: device.is_current ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.deviceTopRow}>
+                      <View
+                        style={[
+                          styles.squircleIcon,
+                          { backgroundColor: device.is_current ? theme.primary : '#334155', width: 42, height: 42, borderRadius: 12 },
+                        ]}
+                      >
+                        <Ionicons
+                          name={device.device_type === 'mobile' ? 'phone-portrait' : 'laptop'}
+                          size={20}
+                          color="#fff"
+                        />
                       </View>
-                      {/* Show Logout button ONLY if it's NOT the current device */
-                        !device.is_current && (
-                          <TouchableOpacity
-                            style={[styles.logoutDeviceButton, { borderColor: '#ef4444' }]}
-                            onPress={() => handleLogoutDevice(device.pk || device.id, device.device_name, device.is_current)}
-                          >
-                            <Ionicons name="log-out-outline" size={18} color="#ef4444" />
-                            <Text style={styles.logoutDeviceText}>Chiqish</Text>
-                          </TouchableOpacity>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
+                            {displayName}
+                          </Text>
+                          {device.is_current && (
+                            <View style={styles.currentPill}>
+                              <Text style={styles.currentPillText}>Joriy</Text>
+                            </View>
+                          )}
+                        </View>
+                        {Boolean(displayOS || displayLocation) && (
+                          <Text style={[styles.rowSub, { color: theme.secondaryText }]}>
+                            {[displayOS, displayLocation].filter(Boolean).join(' • ')}
+                          </Text>
                         )}
+                        <Text style={[styles.deviceStatus, { color: device.is_current ? theme.primary : theme.secondaryText }]}>
+                          {device.is_current ? 'Hozir online' : device.activity_status || 'Faol'}
+                        </Text>
+                      </View>
                     </View>
-                  );
-                })}
-              </>
+
+                    {!device.is_current && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setTargetDeviceId(device.pk || device.id);
+                          setTargetDeviceName(displayName);
+                          setLogoutType('single');
+                          setLogoutModalVisible(true);
+                        }}
+                        style={styles.deviceLogoutBtn}
+                      >
+                        <Feather name="log-out" size={14} color="#ef4444" />
+                        <Text style={styles.deviceLogoutText}>Qurilmadan chiqish</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })
             )}
 
-            {/* Logout All Devices */}
-            <TouchableOpacity
-              style={[styles.logoutAllButton, { backgroundColor: '#ef444420', borderColor: '#ef4444' }]}
-              onPress={handleLogoutAllDevices}
-            >
-              <Ionicons name="exit-outline" size={20} color="#ef4444" />
-              <Text style={styles.logoutAllText}>Barcha qurilmalardan chiqish</Text>
-            </TouchableOpacity>
-
-            {/* Info Box */}
-            <View style={[styles.infoBox, { backgroundColor: theme.primary + '10', borderColor: theme.primary }]}>
-              <Ionicons name="information-circle" size={20} color={theme.primary} />
-              <Text style={[styles.infoText, { color: theme.text }]}>
-                Xavfsizlik uchun noma'lum qurilmalardan chiqishni tavsiya qilamiz
-              </Text>
-            </View>
+            {devices.length > 1 && (
+              <TouchableOpacity
+                onPress={() => {
+                  setLogoutType('all');
+                  setLogoutModalVisible(true);
+                }}
+                style={[styles.logoutBtn, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: 'rgba(239, 68, 68, 0.35)' }]}
+              >
+                <Feather name="shield-off" size={17} color="#ef4444" />
+                <Text style={styles.logoutBtnText}>Boshqa barcha qurilmalardan chiqish</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
-        {activeTab === 'notifications' && (
-          <View style={styles.tabContent}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Bildirishnoma sozlamalari</Text>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>O'quvchilar</Text>
-              {renderSwitch('Yangi o\'quvchi', 'Kursingizga yangi o\'quvchi qo\'shilganda', settings.studentNotifications, (v) => setSettings({ ...settings, studentNotifications: v }))}
-            </View>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Vazifalar</Text>
-              {renderSwitch('Vazifa topshirilganda', 'O\'quvchi vazifani topshirganda', settings.taskNotifications, (v) => setSettings({ ...settings, taskNotifications: v }))}
-            </View>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Moliyaviy</Text>
-              {renderSwitch('Kurs sotildi', 'Kursingiz sotilganda', settings.courseNotifications, (v) => setSettings({ ...settings, courseNotifications: v }))}
-              {renderSwitch('Pul tushdi', 'Hisobingizga pul tushganda', settings.financialNotifications, (v) => setSettings({ ...settings, financialNotifications: v }))}
-            </View>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Tizim</Text>
-              {renderSwitch('Tizim yangilanishlari', 'Platforma yangilanishlari haqida', settings.systemNotifications, (v) => setSettings({ ...settings, systemNotifications: v }))}
-            </View>
+        {/* SUB-SECTION: NOTIFICATIONS */}
+        {section === 'notifications' && (
+          <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            {renderSwitchRow("Yangi o'quvchi", "Kursingizga yangi o'quvchi qo'shilganda", settings.studentNotifications, (v) => setSettings({ ...settings, studentNotifications: v }))}
+            {renderSwitchRow('Vazifa topshirilganda', "O'quvchi vazifani yuborganda", settings.taskNotifications, (v) => setSettings({ ...settings, taskNotifications: v }))}
+            {renderSwitchRow('Kurs sotildi', 'Yangi kurs xaridi amalga oshganda', settings.courseNotifications, (v) => setSettings({ ...settings, courseNotifications: v }))}
+            {renderSwitchRow('Pul tushumi', "Hamyonga mablag' tushganda", settings.financialNotifications, (v) => setSettings({ ...settings, financialNotifications: v }))}
+            {renderSwitchRow('Tizim yangilanishlari', 'Platforma yangiliklari haqida xabar', settings.systemNotifications, (v) => setSettings({ ...settings, systemNotifications: v }), true)}
           </View>
         )}
 
-        {activeTab === 'general' && (
-          <View style={styles.tabContent}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Umumiy sozlamalar</Text>
+        {/* SUB-SECTION: PRIVACY */}
+        {section === 'privacy' && (
+          <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            {renderSwitchRow("Email ko'rinishi", 'Boshqa foydalanuvchilar emailingizni ko‘rishi', settings.emailVisibility, (v) => setSettings({ ...settings, emailVisibility: v }))}
+            {renderSwitchRow("Telefon ko'rinishi", 'Telefon raqamingizni profil sahifasida ko‘rsatish', settings.phoneVisibility, (v) => setSettings({ ...settings, phoneVisibility: v }))}
+            {renderSwitchRow("Joylashuv ko'rinishi", 'Shahringizni profil ostida ko‘rsatish', settings.locationVisibility, (v) => setSettings({ ...settings, locationVisibility: v }), true)}
+          </View>
+        )}
+
+        {/* SUB-SECTION: GENERAL */}
+        {section === 'general' && (
+          <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             {[
-              { title: 'Til', desc: 'Platforma tilini tanlang', value: settings.language },
-              { title: 'Vaqt zonasi', desc: 'Joylashtuvingizga mos vaqt zonasi', value: settings.timezone },
-              { title: 'Valyuta', desc: 'Narxlarni ko\'rsatish uchun valyuta', value: settings.currency },
-              { title: 'Sana formati', desc: 'Sanalarni ko\'rsatish formati', value: settings.dateFormat },
-            ].map((item, index) => (
-              <View key={index} style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.settingTitle, { color: theme.text }]}>{item.title}</Text>
-                <Text style={[styles.settingDesc, { color: theme.text }]}>{item.desc}</Text>
-                <View style={[styles.selectBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                  <Text style={[styles.selectText, { color: theme.text }]}>{item.value}</Text>
-                  <Ionicons name="chevron-down" size={20} color={theme.text} />
-                </View>
+              { label: 'Ilova tili', val: settings.language },
+              { label: 'Vaqt zonasi', val: settings.timezone },
+              { label: 'Valyuta', val: settings.currency },
+              { label: 'Sana formati', val: settings.dateFormat },
+            ].map((row, idx, arr) => (
+              <View
+                key={row.label}
+                style={[
+                  styles.groupRow,
+                  idx < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+                ]}
+              >
+                <Text style={[styles.rowTitle, { color: theme.text }]}>{row.label}</Text>
+                <Text style={[styles.rowSub, { color: theme.primary, fontWeight: '700' }]}>{row.val}</Text>
               </View>
             ))}
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Tema</Text>
-              <Text style={[styles.settingDesc, { color: theme.text }]}>Platformani ko'rinishini tanlang</Text>
-              <View style={styles.settingRow}>
-                <View style={[styles.selectBox, { backgroundColor: theme.background, borderColor: theme.border, flex: 1 }]}>
-                  <Text style={[styles.selectText, { color: theme.text }]}>{isDarkMode ? 'Qorong\'i' : 'Yongi'}</Text>
-                  <Ionicons name="chevron-down" size={20} color={theme.text} />
-                </View>
-                <TouchableOpacity style={[styles.themeToggle, { backgroundColor: theme.primary }]} onPress={toggleTheme}>
-                  <Ionicons name={isDarkMode ? 'sunny' : 'moon'} size={20} color="#fff" />
-                </TouchableOpacity>
-              </View>
-            </View>
-            <TouchableOpacity style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={handleSave}>
-              <Ionicons name="checkmark-circle" size={20} color="#fff" />
-              <Text style={styles.saveButtonText}>Sozlamalarni saqlash</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {activeTab === 'privacy' && (
-          <View style={styles.tabContent}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Maxfiylik sozlamalari</Text>
-            <View style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.settingTitle, { color: theme.text }]}>Profil ko'rinishi</Text>
-              <Text style={[styles.settingDesc, { color: theme.text }]}>Kim sizning profilingizni ko'rishi mumkin</Text>
-              <View style={[styles.selectBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Text style={[styles.selectText, { color: theme.text }]}>{settings.profileVisibility}</Text>
-                <Ionicons name="chevron-down" size={20} color={theme.text} />
-              </View>
-            </View>
-            {[
-              { title: 'Email ko\'rinishi', subtitle: 'Boshqa foydalanuvchilar emailingizni ko\'rishi mumkin', value: settings.emailVisibility, key: 'emailVisibility' },
-              { title: 'Telefon ko\'rinishi', subtitle: 'Boshqa foydalanuvchilar telefon raqamingizni ko\'rishi mumkin', value: settings.phoneVisibility, key: 'phoneVisibility' },
-              { title: 'Joylashuv ko\'rinishi', subtitle: 'Boshqa foydalanuvchilar joylashuvingizni ko\'rishi mumkin', value: settings.locationVisibility, key: 'locationVisibility' },
-            ].map((item, index) => (
-              <View key={index} style={[styles.settingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.settingTitle, { color: theme.text }]}>{item.title}</Text>
-                {renderSwitch('', item.subtitle, item.value, (v) => setSettings({ ...settings, [item.key]: v }))}
-              </View>
-            ))}
-            <TouchableOpacity style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={handleSave}>
-              <Ionicons name="shield-checkmark" size={20} color="#fff" />
-              <Text style={styles.saveButtonText}>Maxfiylik sozlamalarini saqlash</Text>
-            </TouchableOpacity>
           </View>
         )}
       </ScrollView>
-      {renderLogoutModal()}
-    </SafeAreaView >
+
+      {/* Logout Confirm Modal */}
+      <Modal
+        animationType="fade"
+        transparent
+        visible={logoutModalVisible}
+        onRequestClose={() => !logoutLoading && setLogoutModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <View style={styles.modalIconWrap}>
+              <Feather name="log-out" size={26} color="#ef4444" />
+            </View>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {logoutType === 'all'
+                ? 'Barcha qurilmalardan chiqish'
+                : logoutType === 'single'
+                  ? 'Qurilmadan chiqish'
+                  : 'Ilovadan chiqish'}
+            </Text>
+            <Text style={[styles.modalDesc, { color: theme.secondaryText }]}>
+              {logoutType === 'all'
+                ? 'Joriy qurilmadan tashqari barcha faol sessiyalar yopiladi.'
+                : logoutType === 'single'
+                  ? `"${targetDeviceName}" qurilmasini hisobingizdan uzmoqchimisiz?`
+                  : 'Hisobingizdan chiqmoqchimisiz?'}
+            </Text>
+            {logoutLoading ? (
+              <ActivityIndicator size="large" color={theme.primary} style={{ marginVertical: 12 }} />
+            ) : (
+              <View style={styles.modalBtnsRow}>
+                <TouchableOpacity
+                  onPress={() => setLogoutModalVisible(false)}
+                  style={[styles.modalCancelBtn, { borderColor: theme.border }]}
+                >
+                  <Text style={[styles.modalBtnText, { color: theme.text }]}>Bekor</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={confirmLogout} style={styles.modalConfirmBtn}>
+                  <Text style={[styles.modalBtnText, { color: '#fff' }]}>Ha, chiqish</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
-  backButton: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold' },
-  tabBar: { paddingHorizontal: 16, paddingVertical: 12 },
-  tab: { height: 32, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, marginRight: 8, gap: 4 },
-  tabText: { fontSize: 12, fontWeight: '600' },
-  tabContent: { padding: 16 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  sectionTitle: { fontSize: 20, fontWeight: 'bold' },
-  editModeButton: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 4 },
-  editModeButtonText: { color: '#fff', fontSize: 13, fontWeight: '600' },
-  avatarContainer: { alignItems: 'center', marginBottom: 24 },
-  avatarCircle: { width: 100, height: 100, borderRadius: 50, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  avatarImage: { width: 100, height: 100, borderRadius: 50 },
-  editButton: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, gap: 6 },
-  editButtonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  inputGroup: { marginBottom: 16 },
-  label: { fontSize: 14, fontWeight: '600', marginBottom: 8 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, fontSize: 14 },
-  textArea: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, fontSize: 14, height: 100, textAlignVertical: 'top' },
-  slugHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  slugEditButton: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, gap: 4 },
-  slugEditButtonText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  slugDisplay: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12 },
-  slugDisplayText: { fontSize: 14, fontWeight: '500' },
-  slugFeedback: { marginTop: 8 },
-  slugText: { fontSize: 13, fontWeight: '500' },
-  readOnlyInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12 },
-  readOnlyText: { fontSize: 14 },
-  saveButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: 8, marginTop: 8, gap: 8 },
-  saveButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  settingCard: { borderWidth: 1, borderRadius: 12, padding: 16, marginBottom: 12 },
-  settingTitle: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
-  settingDesc: { fontSize: 13, marginBottom: 12 },
-  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  settingInfo: { flex: 1, marginRight: 12 },
-  settingLabel: { fontSize: 14, fontWeight: '500', marginBottom: 2 },
-  settingtext: { fontSize: 12 },
-  selectBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12 },
-  selectText: { fontSize: 14 },
-  themeToggle: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', marginLeft: 12 },
-  primaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 8, marginTop: 12, gap: 8 },
-  primaryButtonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  sectionDesc: { fontSize: 14, marginBottom: 20, lineHeight: 20 },
-  deviceCard: { borderWidth: 2, borderRadius: 16, padding: 16, marginBottom: 16 },
-  currentDevice: { borderWidth: 2 },
-  deviceHeader: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  deviceIconContainer: { width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center' },
-  deviceInfo: { flex: 1 },
-  deviceTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  deviceName: { fontSize: 16, fontWeight: '600' },
-  currentBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 },
-  currentBadgeText: { color: '#fff', fontSize: 11, fontWeight: '600' },
-  deviceDetails: { fontSize: 13, marginBottom: 3 },
-  deviceTime: { fontSize: 12, marginTop: 4 },
-  logoutDeviceButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, gap: 6 },
-  logoutDeviceText: { color: '#ef4444', fontSize: 14, fontWeight: '600' },
-  logoutAllButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: 12, borderWidth: 2, gap: 8, marginBottom: 16 },
-  logoutAllText: { color: '#ef4444', fontSize: 15, fontWeight: '600' },
-  infoBox: { flexDirection: 'row', padding: 14, borderRadius: 12, borderWidth: 1, gap: 10, alignItems: 'flex-start' },
-  infoText: { flex: 1, fontSize: 13, lineHeight: 18 },
-
-  // Modal Styles
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 20,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
-  modalContainer: {
-    width: '100%',
-    maxWidth: 340,
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
+  headerBackBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     borderWidth: 1,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  modalIconContainer: {
+  headerTitle: { flex: 1, fontSize: 17.5, fontWeight: '800', textAlign: 'center' },
+  editPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  editPillText: { fontSize: 12.5, fontWeight: '700' },
+  scrollContent: { padding: 16, paddingBottom: 36 },
+  identityCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  menuAvatar: {
     width: 60,
     height: 60,
     borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuAvatarInitial: { color: '#fff', fontSize: 22, fontWeight: '900' },
+  identityName: { fontSize: 17, fontWeight: '800' },
+  identityHandle: { fontSize: 13, fontWeight: '700', marginTop: 1 },
+  identityEmail: { fontSize: 12, marginTop: 2 },
+  groupLabel: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+    marginLeft: 6,
+  },
+  groupCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 12,
+  },
+  squircleIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTitle: { fontSize: 14.5, fontWeight: '700' },
+  rowSub: { fontSize: 12, marginTop: 2 },
+  rowBadge: {
+    backgroundColor: 'rgba(14, 165, 233, 0.16)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  rowBadgeText: { color: '#38bdf8', fontSize: 11.5, fontWeight: '700' },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 6,
+  },
+  logoutBtnText: { color: '#ef4444', fontSize: 14.5, fontWeight: '800' },
+  profilePhotoCenter: { alignItems: 'center', gap: 8, paddingVertical: 6 },
+  photoCircleWrap: { position: 'relative' },
+  photoCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoInitial: { color: '#fff', fontSize: 34, fontWeight: '900' },
+  cameraFloatingBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#10b981',
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoHint: { fontSize: 12 },
+  fieldBlock: { gap: 5 },
+  fieldLabel: { fontSize: 12, fontWeight: '700' },
+  fieldInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  fieldReadOnly: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  fieldValueText: { fontSize: 14, fontWeight: '600' },
+  subCardHeading: { fontSize: 15.5, fontWeight: '800' },
+  primarySaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  primarySaveText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  deviceCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 12,
+  },
+  deviceTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  currentPill: {
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  currentPillText: { color: '#10b981', fontSize: 11, fontWeight: '800' },
+  deviceStatus: { fontSize: 11.5, fontWeight: '700', marginTop: 3 },
+  deviceLogoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.45)',
+  },
+  deviceLogoutText: { color: '#ef4444', fontSize: 13, fontWeight: '700' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
+    padding: 24,
   },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  modalDesc: {
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 20,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
+  modalCard: {
     width: '100%',
+    maxWidth: 340,
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 22,
+    alignItems: 'center',
   },
-  modalButton: {
+  modalIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 6, textAlign: 'center' },
+  modalDesc: { fontSize: 13.5, textAlign: 'center', lineHeight: 20, marginBottom: 20 },
+  modalBtnsRow: { flexDirection: 'row', gap: 10, width: '100%' },
+  modalCancelBtn: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalCancelButton: {
-    backgroundColor: 'transparent',
     borderWidth: 1,
-  },
-  modalConfirmButton: {
-    backgroundColor: '#ef4444',
-  },
-  modalButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  modalLoadingContainer: {
-    paddingVertical: 20,
     alignItems: 'center',
-    gap: 12,
   },
-  modalLoadingText: {
-    fontSize: 14,
-    fontWeight: '500',
+  modalConfirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#ef4444',
+    alignItems: 'center',
   },
+  modalBtnText: { fontSize: 14, fontWeight: '700' },
 });

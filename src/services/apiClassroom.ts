@@ -31,7 +31,7 @@ const getCachedData = async (key) => {
         }
         return null;
     } catch (error) {
-        console.error('Cache retrieval error:', error);
+        console.warn('Cache retrieval error:', error);
         return null;
     }
 };
@@ -44,7 +44,7 @@ const setCachedData = async (key, data) => {
         };
         await AsyncStorage.setItem(key, JSON.stringify(cacheData));
     } catch (error) {
-        console.error('Cache storage error:', error);
+        console.warn('Cache storage error:', error);
     }
 };
 
@@ -56,7 +56,7 @@ const clearCacheByPrefix = async (prefix) => {
             await AsyncStorage.multiRemove(keysToRemove);
         }
     } catch (error) {
-        console.error('Error clearing cache:', error);
+        console.warn('Error clearing cache:', error);
     }
 };
 
@@ -307,7 +307,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error('Error fetching classrooms:', error);
+            console.warn('Error fetching classrooms:', error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -342,7 +342,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Sinf topilmadi' };
             }
         } catch (error) {
-            console.error(`Error fetching classroom ${classroomId}:`, error);
+            console.warn(`Error fetching classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -374,7 +374,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Sinf yaratishda xatolik' };
             }
         } catch (error) {
-            console.error('Error creating classroom:', error);
+            console.warn('Error creating classroom:', error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -410,7 +410,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Sinf yangilanishida xatolik' };
             }
         } catch (error) {
-            console.error(`Error updating classroom ${classroomId}:`, error);
+            console.warn(`Error updating classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -425,7 +425,7 @@ export const classroomAPI = {
 
             return { success: true };
         } catch (error) {
-            console.error(`Error deleting classroom ${classroomId}:`, error);
+            console.warn(`Error deleting classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -449,7 +449,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Sinfga qo\'shilishda xatolik' };
             }
         } catch (error) {
-            console.error('Error joining classroom:', error);
+            console.warn('Error joining classroom:', error);
             const message = error?.response?.data?.error || error?.response?.data?.detail || error?.message || "Join failed";
             return { success: false, error: message };
         }
@@ -521,7 +521,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching students for classroom ${classroomId}:`, error);
+            console.warn(`Error fetching students for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -563,7 +563,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Student details not found' };
             }
         } catch (error) {
-            console.error(`Error fetching student detail for ${studentId}:`, error);
+            console.warn(`Error fetching student detail for ${studentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -586,7 +586,7 @@ export const classroomAPI = {
                 // 404 is normal if user hasn't submitted anything
                 return { success: true, data: null };
             }
-            console.error(`Error fetching student submission for ${assignmentId}:`, error);
+            console.warn(`Error fetching student submission for ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -644,7 +644,7 @@ export const classroomAPI = {
             }
             return { success: true, data: [] };
         } catch (error) {
-            console.error(`Error fetching student submissions for ${studentId}:`, error);
+            console.warn(`Error fetching student submissions for ${studentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -712,7 +712,7 @@ export const classroomAPI = {
 
             return { success: true, data: transformedData };
         } catch (error) {
-            console.error(`Error fetching posts for classroom ${classroomId}:`, error);
+            console.warn(`Error fetching posts for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -764,7 +764,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Post yaratishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error creating post for classroom ${classroomId}:`, error);
+            console.warn(`Error creating post for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -811,7 +811,7 @@ export const classroomAPI = {
 
             return { success: true, data: transformedData };
         } catch (error) {
-            console.error(`Error fetching topics for classroom ${classroomId}:`, error);
+            console.warn(`Error fetching topics for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -837,7 +837,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Mavzu yaratishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error creating topic for classroom ${classroomId}:`, error);
+            console.warn(`Error creating topic for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -870,7 +870,7 @@ export const classroomAPI = {
 
             return { success: true, data: transformedData };
         } catch (error) {
-            console.error(`Error fetching materials for topic ${topicId}:`, error);
+            console.warn(`Error fetching materials for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -919,7 +919,7 @@ export const classroomAPI = {
             });
             return { success: true, data: res?.data };
         } catch (error) {
-            console.error(`Error creating material for topic ${topicId}:`, error);
+            console.warn(`Error creating material for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -939,7 +939,7 @@ export const classroomAPI = {
             const transformedData = results.map(transformAssignmentData);
             return { success: true, data: transformedData };
         } catch (error) {
-            console.error(`Error fetching assignments for topic ${topicId}:`, error);
+            console.warn(`Error fetching assignments for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1001,7 +1001,7 @@ export const classroomAPI = {
             });
             return { success: true, data: res?.data };
         } catch (error) {
-            console.error(`Error creating assignment for topic ${topicId}:`, error);
+            console.warn(`Error creating assignment for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1034,7 +1034,7 @@ export const classroomAPI = {
 
             return { success: true, data: transformedData };
         } catch (error) {
-            console.error(`Error fetching tests for topic ${topicId}:`, error);
+            console.warn(`Error fetching tests for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1069,7 +1069,7 @@ export const classroomAPI = {
             }
             return { success: false, error: 'Noto\'g\'ri javob' };
         } catch (error) {
-            console.error('Error parsing test file:', error);
+            console.warn('Error parsing test file:', error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1115,7 +1115,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Test yaratishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error creating test for topic ${topicId}:`, error);
+            console.warn(`Error creating test for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1145,7 +1145,7 @@ export const classroomAPI = {
 
             return { success: true, data: transformedData };
         } catch (error) {
-            console.error(`Error fetching questions for topic ${topicId}:`, error);
+            console.warn(`Error fetching questions for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1178,7 +1178,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Savol yaratishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error creating question for topic ${topicId}:`, error);
+            console.warn(`Error creating question for topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1189,7 +1189,7 @@ export const classroomAPI = {
             const response = await apiService.delete(`/assignments/topic/${assignmentId}/`);
             return response?.data ?? { success: true };
         } catch (error) {
-            console.error(`Error deleting assignment ${assignmentId}:`, error);
+            console.warn(`Error deleting assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1206,7 +1206,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching submissions for assignment ${assignmentId}:`, error);
+            console.warn(`Error fetching submissions for assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1295,7 +1295,7 @@ export const classroomAPI = {
 
             return { success: true, data: transformSubmissionData(response.data) };
         } catch (error) {
-            console.error(`Error submitting assignment ${assignmentId}:`, error);
+            console.warn(`Error submitting assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1318,7 +1318,7 @@ export const classroomAPI = {
 
             return { success: true, data: transformGradeData(response.data) };
         } catch (error) {
-            console.error(`Error grading submission:`, error);
+            console.warn(`Error grading submission:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1335,7 +1335,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching test questions for assignment ${assignmentId}:`, error);
+            console.warn(`Error fetching test questions for assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1363,7 +1363,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Test topshirishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error submitting test for assignment ${assignmentId}:`, error);
+            console.warn(`Error submitting test for assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1411,7 +1411,7 @@ export const classroomAPI = {
                 return { success: false, error: 'O\'quvchi topilmadi' };
             }
         } catch (error) {
-            console.error(`Error fetching student ${studentId} details:`, error);
+            console.warn(`Error fetching student ${studentId} details:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1447,7 +1447,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching questions for classroom ${classroomId}:`, error);
+            console.warn(`Error fetching questions for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1481,7 +1481,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Savol yaratishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error asking question in classroom ${classroomId}:`, error);
+            console.warn(`Error asking question in classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1509,7 +1509,7 @@ export const classroomAPI = {
             }
             return { success: false, error: 'Material topilmadi' };
         } catch (error) {
-            console.error(`Error fetching material ${id}:`, error);
+            console.warn(`Error fetching material ${id}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1523,7 +1523,7 @@ export const classroomAPI = {
             }
             return { success: false, error: 'Vazifa topilmadi' };
         } catch (error) {
-            console.error(`Error fetching assignment ${id}:`, error);
+            console.warn(`Error fetching assignment ${id}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1553,7 +1553,7 @@ export const classroomAPI = {
             }
             return { success: false, error: 'Test topilmadi' };
         } catch (error) {
-            console.error(`Error fetching test ${id}:`, error);
+            console.warn(`Error fetching test ${id}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1578,7 +1578,7 @@ export const classroomAPI = {
             }
             return { success: false, error: 'Savol topilmadi' };
         } catch (error) {
-            console.error(`Error fetching topic question ${id}:`, error);
+            console.warn(`Error fetching topic question ${id}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1599,7 +1599,7 @@ export const classroomAPI = {
                 },
             };
         } catch (error) {
-            console.error(`Error answering question ${questionId}:`, error);
+            console.warn(`Error answering question ${questionId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1625,7 +1625,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching comments for post ${postId}:`, error);
+            console.warn(`Error fetching comments for post ${postId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1653,7 +1653,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Izoh qo\'shishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error adding comment to post ${postId}:`, error);
+            console.warn(`Error adding comment to post ${postId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1664,7 +1664,7 @@ export const classroomAPI = {
             await apiService.delete(`/topics/${topicId}/`);
             return { success: true };
         } catch (error) {
-            console.error(`Error deleting topic ${topicId}:`, error);
+            console.warn(`Error deleting topic ${topicId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1675,7 +1675,7 @@ export const classroomAPI = {
             await apiService.delete(`/assignments/topic/${assignmentId}/`);
             return { success: true };
         } catch (error) {
-            console.error(`Error deleting assignment ${assignmentId}:`, error);
+            console.warn(`Error deleting assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1686,7 +1686,7 @@ export const classroomAPI = {
             await apiService.delete(`/materials/${materialId}/`);
             return { success: true };
         } catch (error) {
-            console.error(`Error deleting material ${materialId}:`, error);
+            console.warn(`Error deleting material ${materialId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1697,7 +1697,7 @@ export const classroomAPI = {
             await apiService.delete(`/topic-tests/${testId}/detail/`);
             return { success: true };
         } catch (error) {
-            console.error(`Error deleting test ${testId}:`, error);
+            console.warn(`Error deleting test ${testId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1708,7 +1708,7 @@ export const classroomAPI = {
             await apiService.delete(`/topic-questions/${questionId}/`);
             return { success: true };
         } catch (error) {
-            console.error(`Error deleting question ${questionId}:`, error);
+            console.warn(`Error deleting question ${questionId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1730,7 +1730,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching grades for classroom ${classroomId}:`, error);
+            console.warn(`Error fetching grades for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1748,7 +1748,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching assignments for classroom ${classroomId}:`, error);
+            console.warn(`Error fetching assignments for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1789,7 +1789,7 @@ export const classroomAPI = {
 
             return { success: true, data: allSubs };
         } catch (error) {
-            console.error(`Error in hierarchical getAllSubmissions for ${classroomId}:`, error);
+            console.warn(`Error in hierarchical getAllSubmissions for ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1826,7 +1826,7 @@ export const classroomAPI = {
     //             return { success: false, error: 'Topshirishda xatolik' };
     //         }
     //     } catch (error) {
-    //         console.error(`Error submitting assignment ${assignmentId}:`, error);
+    //         console.warn(`Error submitting assignment ${assignmentId}:`, error);
     //         return { success: false, error: error.response?.data?.detail || error.message };
     //     }
     // },
@@ -1851,7 +1851,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Test topshirishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error submitting test for assignment ${assignmentId}:`, error);
+            console.warn(`Error submitting test for assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1873,7 +1873,7 @@ export const classroomAPI = {
                 return { success: true, data: [] };
             }
         } catch (error) {
-            console.error(`Error fetching test questions for assignment ${assignmentId}:`, error);
+            console.warn(`Error fetching test questions for assignment ${assignmentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1891,7 +1891,7 @@ export const classroomAPI = {
                 return { success: false, error: 'Javob yuborishda xatolik' };
             }
         } catch (error) {
-            console.error(`Error answering question ${questionId}:`, error);
+            console.warn(`Error answering question ${questionId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1916,7 +1916,7 @@ export const classroomAPI = {
             }
             return { success: false, error: 'Test topilmadi' };
         } catch (error) {
-            console.error(`Error fetching test ${testId}:`, error);
+            console.warn(`Error fetching test ${testId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1946,7 +1946,7 @@ export const classroomAPI = {
             }
             return { success: false, error: "Ma'lumot topilmadi" };
         } catch (error) {
-            console.error(`Error fetching student detail ${studentId}:`, error);
+            console.warn(`Error fetching student detail ${studentId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1967,7 +1967,7 @@ export const classroomAPI = {
 
             return { success: true, data: response.data };
         } catch (error) {
-            console.error(`Error submitting test ${testId}:`, error);
+            console.warn(`Error submitting test ${testId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1978,7 +1978,7 @@ export const classroomAPI = {
             const response = await apiService.get(`/topic-test-results/${resultId}/feedback/`);
             return { success: true, data: response.data };
         } catch (error) {
-            console.error(`Error fetching feedback for result ${resultId}:`, error);
+            console.warn(`Error fetching feedback for result ${resultId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },
@@ -1992,7 +1992,7 @@ export const classroomAPI = {
             }
             return { success: false, error: "Baholar topilmadi" };
         } catch (error) {
-            console.error(`Error fetching grades for classroom ${classroomId}:`, error);
+            console.warn(`Error fetching grades for classroom ${classroomId}:`, error);
             return { success: false, error: error.response?.data?.detail || error.message };
         }
     },

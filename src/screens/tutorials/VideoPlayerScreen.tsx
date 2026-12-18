@@ -5,13 +5,14 @@ import {
   Animated, ActivityIndicator, Alert, StatusBar,
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import Video, { type VideoRef } from 'react-native-video';
-import Orientation from 'react-native-orientation-locker';
-import Feather from 'react-native-vector-icons/Feather';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import LinearGradient from 'react-native-linear-gradient';
+import Video, { type VideoRef } from '../../components/video/CompatVideo';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import Feather from '@expo/vector-icons/Feather';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BaseUrlReels } from '../../services/apiService';
 import { saveVideoProgress } from '../../services/apiProgress';
+import { recordWatchedSeconds } from '../../utils/dailyProgress';
 
 interface VideoItem {
   id: number | string;
@@ -57,6 +58,7 @@ export default function VideoPlayerCustomScreen() {
   const [isFullscreen, setIsFullscreen] = useState(true);
   const [maxWatchedPos, setMaxWatchedPos] = useState(0);
   const [isReady, setIsReady] = useState(false);
+  const lastTrackedSecRef = useRef(0);
 
   const videoSource = useMemo(() => {
     if (!video) return null;
@@ -88,11 +90,11 @@ export default function VideoPlayerCustomScreen() {
   }, []);
 
   const lockLandscape = () => {
-    try { Orientation.lockToLandscape(); } catch (e) { console.warn('Orientation lock error:', e); }
+    try { ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {}); } catch (e) { console.warn('Orientation lock error:', e); }
   };
 
   const lockPortrait = () => {
-    try { Orientation.lockToPortrait(); } catch (e) { console.warn('Orientation lock error:', e); }
+    try { ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {}); } catch (e) { console.warn('Orientation lock error:', e); }
   };
 
   const clearHideTimeout = () => {
@@ -128,6 +130,12 @@ export default function VideoPlayerCustomScreen() {
     setStatus((prev) => ({ ...prev, isLoaded: true, isPlaying: !paused, positionMillis }));
     if (!isReady) setIsReady(true);
     if (positionMillis > maxWatchedPos) setMaxWatchedPos(positionMillis);
+    const wholeSec = Math.floor(data.currentTime);
+    if (!paused && wholeSec - lastTrackedSecRef.current >= 5) {
+      const delta = Math.min(10, wholeSec - lastTrackedSecRef.current);
+      lastTrackedSecRef.current = wholeSec;
+      recordWatchedSeconds(delta).catch(() => {});
+    }
     if (!paused && controlsVisible && !hideTimeout.current) scheduleHideControls();
   };
 
@@ -305,7 +313,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' },
   videoWrapper: { width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' },
   video: { width: '100%', height: '100%' },
-  controlsOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'space-between', zIndex: 10 },
+  controlsOverlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', zIndex: 10 },
   topBar: {
     paddingTop: 30, paddingHorizontal: 20, paddingBottom: 20,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -331,7 +339,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minWidth: 60,
   },
   rateText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-  loadingOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', zIndex: 5 },
+  loadingOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', zIndex: 5 },
   loadingText: { color: '#fff', marginTop: 15, fontSize: 15, fontWeight: '500' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' },
   errText: { color: '#fff', fontSize: 18, marginBottom: 25 },

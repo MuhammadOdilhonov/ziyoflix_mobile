@@ -1,36 +1,53 @@
-// @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, TextInput, SafeAreaView, Animated, RefreshControl, Image } from 'react-native';
-import { useRoute, useNavigation } from '@react-navigation/native';
-import Feather from 'react-native-vector-icons/Feather';
-import LinearGradient from 'react-native-linear-gradient';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  ActivityIndicator,
+  TextInput,
+  RefreshControl,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
+import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getCoursesByCategory } from '../../services/apiCourses';
 import { useTheme } from '../../context/ThemeContext';
+import { BaseUrlReels } from '../../services/apiService';
 
-export default function CategoryDetailScreen() {
+function resolveImg(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  return `${BaseUrlReels}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+export default function CategoryDetailScreen({ navigation, route }: any) {
   const { theme } = useTheme();
-  const route = useRoute();
-  const navigation = useNavigation();
   const { category } = route.params || {};
-  const [courses, setCourses] = useState([]);
+
+  const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [nextUrl, setNextUrl] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [nextUrl, setNextUrl] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState('all');
-  const [scrollY] = useState(new Animated.Value(0));
-
-  const [refreshing, setRefreshing] = useState(false);
 
   const loadData = async (isRefresh = false) => {
-    if (!category?.slug) return;
+    if (!category?.slug) {
+      setLoading(false);
+      return;
+    }
     try {
       if (!isRefresh) setLoading(true);
       else setRefreshing(true);
       const data = await getCoursesByCategory({ categorySlug: category.slug });
       setCourses(data.results || []);
-      setNextUrl(data.next);
-    } catch (error) {
-      console.error('Error loading courses:', error);
+      setNextUrl(data.next || null);
+    } catch (e) {
+      console.warn('Error loading courses:', e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -41,109 +58,69 @@ export default function CategoryDetailScreen() {
     loadData();
   }, [category?.slug]);
 
-  const stats = useMemo(() => ({
-    count: courses.length,
-    students: courses.reduce((s, c) => s + (c.students_count || 0), 0),
-    hours: courses.reduce((s, c) => s + (c.total_duration_minutes || 0), 0) / 60,
-  }), [courses]);
-
-  const levels = ['all', 'beginner', 'intermediate', 'advanced'];
-  const levelLabels = {
-    all: 'Barchasi',
-    beginner: 'Boshlang\'ich',
-    intermediate: 'O\'rta',
-    advanced: 'Yuqori'
+  const loadMore = async () => {
+    if (!nextUrl || loading) return;
+    try {
+      const data = await getCoursesByCategory({ next: nextUrl });
+      setCourses((prev) => [...prev, ...(data.results || [])]);
+      setNextUrl(data.next || null);
+    } catch (e) {
+      console.warn('Error loading more category courses:', e);
+    }
   };
 
-  const filtered = useMemo(() => courses.filter(c => {
-    const q = !query || c.title.toLowerCase().includes(query.toLowerCase());
-    const lv = level === 'all' || c.level === level;
-    return q && lv;
-  }), [courses, query, level]);
+  const stats = useMemo(
+    () => ({
+      totalCourses: courses.length || category?.courses_count || 0,
+      totalStudents: courses.reduce((sum, c) => sum + (c.students_count || 0), 0),
+    }),
+    [courses, category],
+  );
 
-  // Animated header opacity
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [0, 100],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
+  const levels = ['all', 'beginner', 'intermediate', 'advanced'];
+  const levelLabels: Record<string, string> = {
+    all: 'Barchasi',
+    beginner: "Boshlang'ich",
+    intermediate: "O'rta",
+    advanced: 'Yuqori',
+  };
+
+  const filtered = useMemo(() => {
+    return courses.filter((c) => {
+      const q = !query || String(c.title || '').toLowerCase().includes(query.toLowerCase());
+      const lv = level === 'all' || c.level === level;
+      return q && lv;
+    });
+  }, [courses, query, level]);
+
+  const bannerUri = resolveImg(category?.category_banner || category?.category_img);
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-      {/* Animated Header */}
-      <Animated.View style={[styles.animatedHeader, { opacity: headerOpacity }]}>
-        <TouchableOpacity style={styles.headerBackButton} onPress={() => navigation.goBack()}>
-          <Feather name="arrow-left" size={24} color="#fff" />
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
+      {/* Clean Top Bar above Banner */}
+      <View style={[styles.topBar, { borderBottomColor: theme.border }]}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={[styles.backBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+        >
+          <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{category?.name || 'Kategoriya'}</Text>
-        <View style={styles.headerSpacer} />
-      </Animated.View>
+        <Text style={[styles.topBarTitle, { color: theme.text }]} numberOfLines={1}>
+          {category?.title || 'Kategoriya'}
+        </Text>
+        <View style={[styles.countPill, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+          <Text style={[styles.countPillText, { color: theme.primary }]}>
+            {stats.totalCourses} ta
+          </Text>
+        </View>
+      </View>
 
-      <Animated.FlatList
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
-        )}
-        scrollEventThrottle={16}
-        ListHeaderComponent={(
-          <>
-
-            {/* Header card */}
-            <View style={[styles.headerCard, { width: '100%', backgroundColor: theme.cardBackground, padding: 0, paddingTop: 0, overflow: 'hidden' }]}>
-              <ImageBackground
-                source={{ uri: category?.category_banner || category?.category_img }}
-                style={{ width: '100%', padding: 16, paddingTop: 60 }}
-                resizeMode="cover"
-              >
-                {/* Dark Overlay for readability */}
-                <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)' }} />
-
-                {/* Back Button in Header */}
-                <View style={styles.headerBackButtonContainer} >
-                  <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={() => navigation.goBack()}
-                  >
-                    <View style={styles.backButtonInner}>
-                      <Feather name="arrow-left" size={22} color="#fff" />
-                    </View>
-                  </TouchableOpacity>
-
-                  <Text style={[styles.catTitle, { color: '#fff' }]}>{category?.name}</Text>
-                </View>
-                <Text style={[styles.catSubtitle, { color: '#e2e8f0', zIndex: 1 }]}>Zamonaviy {category?.name?.toLowerCase()} tillari va texnologiyalar</Text>
-                <View style={[styles.headerStats, { zIndex: 1 }]}>
-                  <View style={[styles.headerPill, { backgroundColor: 'rgba(6, 95, 70, 0.8)' }]}><Text style={styles.headerPillText}>{stats.count} ta kurs</Text></View>
-                  <View style={[styles.headerPill, { backgroundColor: 'rgba(6, 95, 70, 0.8)' }]}><Text style={styles.headerPillText}>{stats.students.toLocaleString()} o'quvchi</Text></View>
-                </View>
-              </ImageBackground>
-            </View>
-
-            {/* Level chips */}
-            <View style={styles.levelsRow}>
-              {levels.map(l => (
-                <TouchableOpacity key={l} style={[styles.levelChip, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }, level === l && { backgroundColor: theme.primary, borderColor: theme.primary }]} onPress={() => setLevel(l)}>
-                  <Text style={[styles.levelText, { color: theme.text }, level === l && { color: theme.background }]}>
-                    {levelLabels[l]}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Search */}
-            <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-              <Feather name="search" color={theme.placeholderText} size={16} />
-              <TextInput
-                placeholder="Kurs qidirish..."
-                placeholderTextColor={theme.placeholderText}
-                style={[styles.searchInput, { color: theme.inputText }]}
-                value={query}
-                onChangeText={setQuery}
-              />
-            </View>
-          </>
-        )}
+      <FlatList
         data={filtered}
+        keyExtractor={(item, idx) => String(item.id || item.slug || idx)}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.4}
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -152,168 +129,437 @@ export default function CategoryDetailScreen() {
             colors={[theme.primary]}
           />
         }
+        ListHeaderComponent={
+          <View>
+            {/* Clean Two-Part Category Header Card: Top Cover Image/GIF + Spacious Readable Info Body Below */}
+            <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              <View style={styles.heroMediaWrap}>
+                {bannerUri ? (
+                  <ExpoImage
+                    source={{ uri: bannerUri }}
+                    style={styles.heroImg}
+                    contentFit="cover"
+                    autoplay
+                  />
+                ) : (
+                  <LinearGradient
+                    colors={['#065f46', '#0f172a']}
+                    style={styles.heroImg}
+                  />
+                )}
+                <LinearGradient
+                  colors={['transparent', 'rgba(2, 6, 23, 0.45)']}
+                  style={StyleSheet.absoluteFill}
+                />
+              </View>
+
+              <View style={styles.heroInfoBody}>
+                <Text style={[styles.heroTitle, { color: theme.text }]}>
+                  {category?.title || 'Kategoriya'}
+                </Text>
+                {Boolean(category?.description) && (
+                  <Text style={[styles.heroDesc, { color: theme.secondaryText }]}>
+                    {category.description}
+                  </Text>
+                )}
+                <View style={styles.heroStats}>
+                  <View style={[styles.statChip, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <Feather name="book-open" size={13} color="#10b981" />
+                    <Text style={[styles.statChipText, { color: theme.text }]}>
+                      {stats.totalCourses} ta kurs
+                    </Text>
+                  </View>
+                  <View style={[styles.statChip, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <Feather name="users" size={13} color="#38bdf8" />
+                    <Text style={[styles.statChipText, { color: theme.text }]}>
+                      {stats.totalStudents} o'quvchi
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Level Filter Chips */}
+            <View style={styles.levelsRow}>
+              {levels.map((l) => (
+                <TouchableOpacity
+                  key={l}
+                  style={[
+                    styles.levelChip,
+                    { backgroundColor: theme.cardBackground, borderColor: theme.border },
+                    level === l && { backgroundColor: theme.primary, borderColor: theme.primary },
+                  ]}
+                  onPress={() => setLevel(l)}
+                >
+                  <Text
+                    style={[
+                      styles.levelText,
+                      { color: theme.secondaryText },
+                      level === l && { color: '#ffffff' },
+                    ]}
+                  >
+                    {levelLabels[l]}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Search Box */}
+            <View
+              style={[
+                styles.searchBox,
+                { backgroundColor: theme.inputBackground, borderColor: theme.border },
+              ]}
+            >
+              <Feather name="search" color={theme.placeholderText} size={17} />
+              <TextInput
+                placeholder="Kurs qidirish..."
+                placeholderTextColor={theme.placeholderText}
+                style={[styles.searchInput, { color: theme.inputText }]}
+                value={query}
+                onChangeText={setQuery}
+              />
+              {query.length > 0 && (
+                <TouchableOpacity onPress={() => setQuery('')}>
+                  <Feather name="x-circle" size={16} color={theme.secondaryText} />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.loadingContainer}>
-              <Image source={require('../../../assets/loading.gif')} style={styles.loadingGif} resizeMode="contain" />
-              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kurslar yuklanmoqda...</Text>
+            <View style={styles.emptyWrap}>
+              <ActivityIndicator size="large" color={theme.primary} />
+              <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
+                Kurslar yuklanmoqda...
+              </Text>
             </View>
           ) : (
-            <View style={styles.loadingContainer}>
-              <Text style={{ color: theme.secondaryText }}>Kurslar topilmadi</Text>
+            <View style={styles.emptyWrap}>
+              <Feather name="book" size={34} color={theme.secondaryText} />
+              <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
+                Kurslar topilmadi
+              </Text>
             </View>
           )
         }
-        keyExtractor={(i) => i.id.toString()}
-        contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}
-        renderItem={({ item }) => (
-          <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('CourseDetail', { courseSlug: item.slug })} style={[styles.courseCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <ImageBackground source={{ uri: item.thumbnail || item.cover }} style={styles.courseImg} imageStyle={{ borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
-              {/* badges */}
-              <View style={styles.badgesRow}>
-                {item.is_new && <View style={[styles.badge, { backgroundColor: '#22c55e' }]}><Text style={styles.badgeText}>Yangi</Text></View>}
-                {item.is_bestseller && <View style={[styles.badge, { backgroundColor: '#0ea5e9' }]}><Text style={styles.badgeText}>Bestseller</Text></View>}
-                {item.is_serial && <View style={[styles.badge, { backgroundColor: '#8b5cf6' }]}><Text style={styles.badgeText}>Serial</Text></View>}
-              </View>
-              <View style={styles.cornerMeta}><Feather name="clock" color="#fff" size={12} /><Text style={styles.cornerMetaText}>{Math.round((item.total_duration_minutes || 0) / 60)} soat</Text></View>
-            </ImageBackground>
+        renderItem={({ item }) => {
+          const thumbUri = resolveImg(item.thumbnail || item.cover);
+          const isPurchased = Boolean(item.is_purchased);
+          const commentsCount =
+            item.comments_count ?? item.reviews_count ?? item.rating_count ?? 0;
 
-            {/* meta */}
-            <View style={styles.courseMeta}>
-              <View style={styles.teacherRow}>
-                <Feather name="user" size={14} color={theme.primary} />
-                <TouchableOpacity>
-                  <Text style={[styles.teacherName, { color: theme.primary }]}>{item.channel_info?.title || 'O\'qituvchi'}</Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.courseTitle, { color: theme.text }]}>{item.title}</Text>
-              <Text style={[styles.courseDesc, { color: theme.secondaryText }]}> {item?.description
-                ? item.description.length > 100
-                  ? item.description.slice(0, 100) + '...'
-                  : item.description
-                : 'Tavsif mavjud emas'}</Text>
+          return (
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => navigation.navigate('CourseDetail', { courseSlug: item.slug })}
+              style={[
+                styles.courseCard,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: isPurchased ? 'rgba(16, 185, 129, 0.5)' : theme.border,
+                },
+              ]}
+            >
+              <View style={styles.thumbWrapper}>
+                {thumbUri ? (
+                  <ExpoImage
+                    source={{ uri: thumbUri }}
+                    style={styles.courseImg}
+                    contentFit="cover"
+                    autoplay
+                  />
+                ) : (
+                  <View style={[styles.courseImg, { backgroundColor: '#0f172a' }]} />
+                )}
 
-              <View style={styles.kpisRow}>
-                <Text style={[styles.kpi, { color: theme.secondaryText }]}><Feather name="layers" size={12} color="#facc15" /> {item.lessons_count || 0} dars</Text>
-                {item.certificate_available && <Text style={[styles.kpi, { color: theme.secondaryText }]}><Feather name="award" size={12} color="#22c55e" /> Sertifikat</Text>}
-                <Text style={[styles.kpi, { color: theme.secondaryText }]}><Feather name="star" size={12} color="#facc15" /> {item.rating_avg || '0.0'} ({item.rating_count || 0})</Text>
+                <LinearGradient
+                  colors={['rgba(2, 6, 23, 0.2)', 'rgba(2, 6, 23, 0.55)']}
+                  style={styles.thumbOverlay}
+                >
+                  <View style={styles.badgeRowTop}>
+                    <View style={styles.typePill}>
+                      <Text style={styles.typePillText}>
+                        {item.purchase_scope === 'course' ? "To'liq kurs" : 'Serial'}
+                      </Text>
+                    </View>
+
+                    {isPurchased ? (
+                      <View style={styles.purchasedBadge}>
+                        <Ionicons name="checkmark-circle" size={13} color="#fff" />
+                        <Text style={styles.purchasedText}>Sotib olingan</Text>
+                      </View>
+                    ) : (
+                      <View style={styles.durationBadge}>
+                        <Feather name="clock" size={11} color="#fff" />
+                        <Text style={styles.durationText}>{item.total_hours || 0} soat</Text>
+                      </View>
+                    )}
+                  </View>
+                </LinearGradient>
               </View>
 
-              <View style={styles.priceRow}>
-                <Text style={[styles.price, { color: theme.text }]}>{item.is_free ? 'Bepul' : item.price ? `${item.price} FixCoin` : 'Narx ko\'rsatilmagan'}</Text>
-                <TouchableOpacity style={styles.buyBtn}>
-                  <LinearGradient colors={["#22c55e", "#16a34a"]} style={styles.buyBtnGrad}>
-                    <Text style={styles.buyBtnText}>Sotib olish</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+              <View style={styles.cardBody}>
+                <View style={styles.teacherRow}>
+                  <Feather name="user" size={13} color={theme.primary} />
+                  <Text style={[styles.teacherName, { color: theme.primary }]} numberOfLines={1}>
+                    {item.channel_info?.title || "O'qituvchi"}
+                  </Text>
+                </View>
+
+                <Text style={[styles.courseTitle, { color: theme.text }]} numberOfLines={2}>
+                  {item.title}
+                </Text>
+
+                {Boolean(item.description) && (
+                  <Text style={[styles.courseDesc, { color: theme.secondaryText }]} numberOfLines={2}>
+                    {item.description}
+                  </Text>
+                )}
+
+                <View style={styles.kpiRow}>
+                  <View style={styles.kpiItem}>
+                    <Feather name="layers" size={12} color="#facc15" />
+                    <Text style={[styles.kpiText, { color: theme.secondaryText }]}>
+                      {item.videos_count ?? item.lessons_count ?? 0} dars
+                    </Text>
+                  </View>
+
+                  <View style={styles.kpiItem}>
+                    <Feather name="message-circle" size={12} color="#38bdf8" />
+                    <Text style={[styles.kpiText, { color: theme.secondaryText }]}>
+                      {commentsCount} sharh
+                    </Text>
+                  </View>
+
+                  <View style={styles.kpiItem}>
+                    <Feather name="star" size={12} color="#facc15" />
+                    <Text style={[styles.kpiText, { color: theme.secondaryText }]}>
+                      {Number(item.rating_avg || 0).toFixed(1)}
+                    </Text>
+                  </View>
+
+                  {Boolean(item.certificate_available ?? item.has_certificate) && (
+                    <View style={styles.kpiItem}>
+                      <Feather name="award" size={12} color="#22c55e" />
+                      <Text style={[styles.kpiText, { color: '#22c55e' }]}>Sertifikat</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={[styles.cardFooter, { borderTopColor: theme.border }]}>
+                  <View>
+                    {isPurchased ? (
+                      <View style={styles.purchasedPricePill}>
+                        <Feather name="unlock" size={13} color="#10b981" />
+                        <Text style={styles.purchasedPriceText}>Sotib olingan</Text>
+                      </View>
+                    ) : (
+                      <Text style={[styles.priceText, { color: theme.text }]}>
+                        {item.is_free
+                          ? 'Bepul'
+                          : item.price
+                            ? `${item.price} FixCoin`
+                            : "Narx ko'rsatilmagan"}
+                      </Text>
+                    )}
+                  </View>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.ctaBtn,
+                      { backgroundColor: isPurchased ? '#10b981' : theme.primary },
+                    ]}
+                    onPress={() => navigation.navigate('CourseDetail', { courseSlug: item.slug })}
+                  >
+                    <Feather name={isPurchased ? 'play-circle' : 'arrow-right'} size={15} color="#fff" />
+                    <Text style={styles.ctaBtnText}>
+                      {isPurchased ? 'Davom ettirish' : 'Batafsil'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          </TouchableOpacity>
-        )}
+            </TouchableOpacity>
+          );
+        }}
       />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0b1220' },
-
-  headerBackButtonContainer: {
+  safe: { flex: 1 },
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'start',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBarTitle: { flex: 1, fontSize: 17, fontWeight: '700' },
+  countPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  countPillText: { fontSize: 12, fontWeight: '800' },
+  listContent: { paddingBottom: 32 },
+  heroCard: {
+    marginHorizontal: 16,
+    marginTop: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  heroMediaWrap: {
+    width: '100%',
+    height: 160,
+    position: 'relative',
+    backgroundColor: '#0f172a',
+  },
+  heroImg: {
+    width: '100%',
+    height: '100%',
+  },
+  heroInfoBody: {
+    padding: 16,
     gap: 8,
   },
-  // Back Button in Header Card
-  backButton: {
-    zIndex: 10,
-    width: 44,
-    height: 44,
+  heroTitle: {
+    fontSize: 21,
+    fontWeight: '900',
   },
-  backButtonInner: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+  heroDesc: {
+    fontSize: 13.5,
+    lineHeight: 20,
   },
-
-  // Animated Header
-  animatedHeader: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 100,
-    backgroundColor: 'rgba(11, 18, 32, 0.95)',
+  heroStats: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingBottom: 12,
-    paddingHorizontal: 16,
-    zIndex: 999,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
   },
-  headerBackButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    justifyContent: 'center',
+  statChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 12,
+    gap: 6,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#fff',
+  statChipText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
-  headerSpacer: {
-    width: 40,
+  levelsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 16,
+    marginTop: 14,
   },
-  headerCard: { margin: 16, backgroundColor: '#052e2b', borderColor: '#064e3b', borderWidth: 1, borderRadius: 16, padding: 16, paddingTop: 60 },
-  catTitle: { color: '#a7f3d0', fontWeight: '900', fontSize: 24 },
-  catSubtitle: { color: '#99f6e4', marginTop: 6 },
-  headerStats: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  headerPill: { backgroundColor: '#065f46', borderColor: '#10b981', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  headerPillText: { color: '#d1fae5', fontWeight: '800' },
-
-  levelsRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 4 },
-  levelChip: { borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#0f172a', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  levelChipActive: { backgroundColor: '#1d4ed8', borderColor: '#3b82f6' },
-  levelText: { color: '#cbd5e1', fontWeight: '700' },
-  levelTextActive: { color: '#e5e7eb' },
-
-  searchBox: { marginHorizontal: 16, marginTop: 10, backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#1f2937', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  searchInput: { flex: 1, color: '#e5e7eb' },
-
-  courseCard: { backgroundColor: '#111827', borderColor: '#1f2937', borderWidth: 1, borderRadius: 16 },
-  courseImg: { width: '100%', height: 160 },
-  badgesRow: { position: 'absolute', left: 10, top: 10, flexDirection: 'row', gap: 6 },
-  badge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  badgeText: { color: '#ffffff', fontWeight: '800', fontSize: 10 },
-  cornerMeta: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8 },
-  cornerMetaText: { color: '#fff', fontWeight: '700', fontSize: 10 },
-
-  courseMeta: { padding: 12 },
-  teacherRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  teacherName: { color: '#60a5fa', fontWeight: '800' },
-  courseTitle: { color: '#e5e7eb', fontWeight: '900', fontSize: 16, marginTop: 6 },
-  courseDesc: { color: '#94a3b8', marginTop: 6 },
-
-  kpisRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
-  kpi: { color: '#cbd5e1', fontWeight: '700', fontSize: 12 },
-
-  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
-  price: { color: '#fef08a', fontWeight: '900', fontSize: 16 },
-  buyBtn: { borderRadius: 10, overflow: 'hidden' },
-  buyBtnGrad: { paddingHorizontal: 16, paddingVertical: 10 },
-  buyBtnText: { color: '#fff', fontWeight: '800' },
-  loadingContainer: { minHeight: 400, justifyContent: 'center', alignItems: 'center' },
-  loadingGif: { width: 100, height: 100 },
-  loadingText: { marginTop: 12, fontSize: 14, fontWeight: '700', opacity: 0.9 },
+  levelChip: {
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  levelText: { fontSize: 12.5, fontWeight: '700' },
+  searchBox: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchInput: { flex: 1, fontSize: 14, padding: 0 },
+  emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 56, gap: 10 },
+  emptyText: { fontSize: 14, fontWeight: '600' },
+  courseCard: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  thumbWrapper: {
+    backgroundColor: '#0f172a',
+    position: 'relative',
+    height: 182,
+    width: '100%',
+  },
+  courseImg: { width: '100%', height: '100%' },
+  thumbOverlay: { ...StyleSheet.absoluteFill, padding: 12, justifyContent: 'space-between' },
+  badgeRowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  typePill: { backgroundColor: 'rgba(139, 92, 246, 0.92)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  typePillText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  purchasedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(16, 185, 129, 0.95)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  purchasedText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  durationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  durationText: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  cardBody: { padding: 14 },
+  teacherRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 },
+  teacherName: { fontSize: 12.5, fontWeight: '700', flex: 1 },
+  courseTitle: { fontSize: 17, fontWeight: '800', lineHeight: 22 },
+  courseDesc: { fontSize: 13, lineHeight: 18, marginTop: 5 },
+  kpiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
+  kpiItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  kpiText: { fontSize: 12, fontWeight: '600' },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  purchasedPricePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  purchasedPriceText: { color: '#10b981', fontSize: 13, fontWeight: '800' },
+  priceText: { fontSize: 15.5, fontWeight: '800' },
+  ctaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 11,
+  },
+  ctaBtnText: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
 });

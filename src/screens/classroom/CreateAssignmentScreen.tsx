@@ -14,7 +14,7 @@ import {
     ActivityIndicator
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { classroomAPI } from '../../services/apiClassroom';
 import { pickDocument, getFileType, getReadableFileSize } from '../../utils/fileUtils';

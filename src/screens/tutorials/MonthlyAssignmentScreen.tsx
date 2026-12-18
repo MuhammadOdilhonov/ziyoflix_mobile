@@ -2,8 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Alert, TextInput } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import Feather from 'react-native-vector-icons/Feather';
-import DocumentPicker, { types as DocumentTypes } from 'react-native-document-picker';
+import Feather from '@expo/vector-icons/Feather';
+import * as DocumentPicker from 'expo-document-picker';
 import { getCtAssignmentByType, submitCtAssignment } from '../../services/apiCourseType';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -43,18 +43,19 @@ export default function MonthlyAssignmentScreen() {
 
   const pickFile = async () => {
     try {
-      const res = await DocumentPicker.pickSingle({
-        type: [DocumentTypes.allFiles],
-        copyTo: 'cachesDirectory',
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
       });
+      if (result.canceled || !result.assets?.[0]) return;
+      const res = result.assets[0];
       setAttachment({
-        uri: res.fileCopyUri || res.uri,
+        uri: res.uri,
         name: res.name,
-        mimeType: res.type,
+        mimeType: res.mimeType,
         size: res.size,
       });
     } catch (error) {
-      if (DocumentPicker.isCancel(error)) return;
       console.error('Error picking file:', error);
       Alert.alert('Xato', 'Fayl tanlashda xatolik');
     }

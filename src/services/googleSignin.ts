@@ -1,31 +1,40 @@
 /**
- * Native Google Sign-In o'rami (@react-native-google-signin).
- *
- * Bu Expo Go'da ISHLAMAYDI — faqat development build yoki APK/AAB da ishlaydi.
- * Sababi: native modul. Shuning uchun `expo prebuild` + `expo run:android`
- * (yoki EAS build) ishlatiladi.
- *
- * Backend `/users/google-auth/` endpoint'iga `idToken` yuboriladi.
+ * Google Sign-In xizmati.
+ * Expo Go'da native @react-native-google-signin moduli mavjud bo'lmagani uchun
+ * xavfsiz tarzda tekshiriladi va ilova crash bo'lmaydi.
+ * Development build / APK / IPA da native Google Sign-In ishlaydi.
  */
-import {
-  GoogleSignin,
-  statusCodes,
-  isErrorWithCode,
-} from '@react-native-google-signin/google-signin';
+import { NativeModules } from 'react-native';
 import { GOOGLE_WEB_CLIENT_ID } from '../config';
 
 let configured = false;
 
-/** GoogleSignin'ni bir marta sozlash (ilova ishga tushganda chaqiriladi). */
+function getNativeGoogleSignin(): any | null {
+  try {
+    if (!NativeModules?.RNGoogleSignin) {
+      return null;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    return require('@react-native-google-signin/google-signin');
+  } catch {
+    return null;
+  }
+}
+
 export function configureGoogleSignin(): void {
   if (configured) return;
-  GoogleSignin.configure({
-    // Backend id_token'ni shu webClientId audience bilan tekshiradi.
-    webClientId: GOOGLE_WEB_CLIENT_ID,
-    offlineAccess: false,
-    forceCodeForRefreshToken: false,
-  });
-  configured = true;
+  const mod = getNativeGoogleSignin();
+  if (!mod?.GoogleSignin) return;
+  try {
+    mod.GoogleSignin.configure({
+      webClientId: GOOGLE_WEB_CLIENT_ID,
+      offlineAccess: false,
+      forceCodeForRefreshToken: false,
+    });
+    configured = true;
+  } catch {
+    // Expo Go'da jim o'tkazamiz
+  }
 }
 
 export interface GoogleSigninResult {
@@ -35,32 +44,34 @@ export interface GoogleSigninResult {
   error?: string;
 }
 
-/**
- * Google oynasini ochib, foydalanuvchini tanlatadi va `idToken` qaytaradi.
- * Bu token AuthContext.googleAuth() ga uzatiladi.
- */
 export async function signInWithGoogle(): Promise<GoogleSigninResult> {
+  const mod = getNativeGoogleSignin();
+  if (!mod?.GoogleSignin) {
+    return {
+      success: false,
+      error:
+        "Google orqali kirish Expo Go'da cheklangan. Telefon/email yoki QR-kod orqali kiring (yoki development build ishlating).",
+    };
+  }
+
+  const { GoogleSignin, statusCodes, isErrorWithCode } = mod;
+
   try {
     configureGoogleSignin();
-    // Play Services mavjudligini tekshiramiz (Android)
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-
     const response = await GoogleSignin.signIn();
 
-    // v13+ da response { type: 'success' | 'cancelled', data }
     if (response.type === 'cancelled') {
       return { success: false, cancelled: true };
     }
 
     let idToken = response.data?.idToken ?? null;
-
-    // Ba'zi qurilmalarda signIn() idToken qaytarmaydi — getTokens() bilan qayta olamiz.
     if (!idToken) {
       try {
         const tokens = await GoogleSignin.getTokens();
         idToken = tokens?.idToken ?? null;
-      } catch (e) {
-        // jim o'tkazamiz — pastdagi xatolik qaytariladi
+      } catch {
+        // jim o'tkazamiz
       }
     }
 
@@ -73,8 +84,8 @@ export async function signInWithGoogle(): Promise<GoogleSigninResult> {
     }
     return { success: true, idToken };
   } catch (error: unknown) {
-    if (isErrorWithCode(error)) {
-      switch (error.code) {
+    if (isErrorWithCode && isErrorWithCode(error)) {
+      switch ((error as { code: string }).code) {
         case statusCodes.SIGN_IN_CANCELLED:
           return { success: false, cancelled: true };
         case statusCodes.IN_PROGRESS:
@@ -82,7 +93,7 @@ export async function signInWithGoogle(): Promise<GoogleSigninResult> {
         case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
           return { success: false, error: 'Google Play Services mavjud emas yoki eskirgan' };
         default:
-          return { success: false, error: `Google xatosi: ${error.code}` };
+          return { success: false, error: `Google xatosi: ${(error as { code: string }).code}` };
       }
     }
     const message = error instanceof Error ? error.message : 'Google orqali kirishda xatolik';
@@ -90,12 +101,13 @@ export async function signInWithGoogle(): Promise<GoogleSigninResult> {
   }
 }
 
-/** Tizimdan chiqishda Google sessiyasini ham tozalash. */
 export async function signOutGoogle(): Promise<void> {
+  const mod = getNativeGoogleSignin();
+  if (!mod?.GoogleSignin) return;
   try {
     configureGoogleSignin();
-    await GoogleSignin.signOut();
+    await mod.GoogleSignin.signOut();
   } catch {
-    // jim o'tkazamiz — bu kritik emas
+    // jim o'tkazamiz
   }
 }

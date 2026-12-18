@@ -15,10 +15,10 @@ import {
     SafeAreaView
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import Feather from 'react-native-vector-icons/Feather';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
-import LinearGradient from 'react-native-linear-gradient';
+import Feather from '@expo/vector-icons/Feather';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getMovieDetail } from '../../services/apiMovies';
 import { useTheme } from '../../context/ThemeContext';
 import { checkLogin } from '../../utils/authUtils';

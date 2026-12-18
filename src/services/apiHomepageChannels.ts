@@ -7,7 +7,7 @@ export const getHomepageChannels = async () => {
     // Expecting { channels: [...] }
     return data?.channels || []
   } catch (err) {
-    console.error("getHomepageChannels error", err)
+    console.warn("getHomepageChannels error", err)
     return []
   }
 }

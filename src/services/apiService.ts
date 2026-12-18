@@ -20,17 +20,38 @@ const apiService: AxiosInstance = axios.create({
   },
 });
 
-// Request interceptor: token bo'lsa Authorization qo'shamiz
+const DEVICE_ID_KEY = 'ziyo_flix_device_id';
+
+async function getOrCreateHeaderDeviceId(): Promise<string> {
+  let deviceId = await AsyncStorage.getItem(DEVICE_ID_KEY);
+  if (!deviceId) {
+    deviceId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+    await AsyncStorage.setItem(DEVICE_ID_KEY, deviceId);
+  }
+  return deviceId;
+}
+
+// Request interceptor: token va X-Device-Id headerlarini qo'shamiz
 apiService.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     try {
-      const accessToken = await AsyncStorage.getItem('access');
+      config.headers = config.headers ?? {};
+      const [accessToken, deviceId] = await Promise.all([
+        AsyncStorage.getItem('access'),
+        getOrCreateHeaderDeviceId(),
+      ]);
       if (accessToken) {
-        config.headers = config.headers ?? {};
         config.headers['Authorization'] = `Bearer ${accessToken}`;
       }
+      if (deviceId) {
+        config.headers['X-Device-Id'] = deviceId;
+      }
     } catch (error) {
-      console.error('Error getting access token:', error);
+      console.warn('Error setting request headers:', error);
     }
     return config;
   },
@@ -71,12 +92,12 @@ apiService.interceptors.response.use(
         }
       } catch (refreshError) {
         await AsyncStorage.multiRemove(['access', 'refresh', 'user']);
-        console.error('Token refresh failed:', refreshError);
+        console.warn('Token refresh failed:', refreshError);
       }
     }
 
-    if (error.response) {
-      console.error('HTTP Error:', error.response.status, error.response.data);
+    if (error.response && error.response.status >= 500) {
+      console.warn('Server Error:', error.response.status);
     }
 
     return Promise.reject(error);

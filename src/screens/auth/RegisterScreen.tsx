@@ -10,7 +10,7 @@ import {
   Image,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import CountryPicker from '../../components/common/CountryPicker';
 import { useTheme } from '../../context/ThemeContext';
 import Snow from '../../components/common/Snow';

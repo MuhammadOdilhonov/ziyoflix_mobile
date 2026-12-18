@@ -1,8 +1,9 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, TextInput, SafeAreaView, RefreshControl, Image } from 'react-native';
-import Feather from 'react-native-vector-icons/Feather';
-import LinearGradient from 'react-native-linear-gradient';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, TextInput, RefreshControl, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getCourseCategories } from '../../services/apiCourses';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
@@ -47,7 +48,7 @@ export default function TutorialsScreen() {
     [catSummaries, query]);
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+    <SafeAreaView edges={['left', 'right']} style={[styles.safe, { backgroundColor: theme.background }]}>
       <FlatList
         refreshControl={
           <RefreshControl
@@ -58,13 +59,12 @@ export default function TutorialsScreen() {
           />
         }
         ListHeaderComponent={(
-          <View>
+          <View style={styles.headerWrap}>
             <Text style={[styles.hTitle, { color: theme.text }]}>Video Darsliklar</Text>
             <Text style={[styles.hSubtitle, { color: theme.secondaryText }]}>Professional o'qituvchilar bilan sifatli ta'lim • {categories.reduce((sum, cat) => sum + (cat.course_count || 0), 0)} ta kurs</Text>
 
-            {/* Search */}
-            <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-              <Feather name="search" color={theme.placeholderText} size={16} />
+            <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
+              <Feather name="search" color={theme.placeholderText} size={17} />
               <TextInput
                 placeholder="Kategoriya qidirish..."
                 placeholderTextColor={theme.placeholderText}
@@ -72,12 +72,17 @@ export default function TutorialsScreen() {
                 value={query}
                 onChangeText={setQuery}
               />
+              {!!query && (
+                <TouchableOpacity onPress={() => setQuery('')}>
+                  <Feather name="x" size={16} color={theme.secondaryText} />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         )}
         data={loading ? [] : filtered}
         keyExtractor={(i) => i.id.toString()}
-        contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}
+        contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 112 }}
         renderItem={({ item }) => (
           <TouchableOpacity
             activeOpacity={0.85}
@@ -131,13 +136,14 @@ export default function TutorialsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0b1220' },
-  hTitle: { color: '#22c55e', fontWeight: '900', fontSize: 24, paddingHorizontal: 16, paddingTop: 8 },
-  hSubtitle: { color: '#94a3b8', paddingHorizontal: 16, paddingTop: 4, marginBottom: 12 },
-  searchBox: { marginHorizontal: 16, backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#1f2937', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  searchInput: { flex: 1, color: '#e5e7eb' },
+  safe: { flex: 1 },
+  headerWrap: { gap: 4, marginBottom: 6 },
+  hTitle: { fontWeight: '900', fontSize: 26, letterSpacing: -0.4 },
+  hSubtitle: { fontSize: 13.5, lineHeight: 19, marginBottom: 10 },
+  searchBox: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, height: 46, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  searchInput: { flex: 1, fontSize: 14 },
 
-  catCard: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937' },
+  catCard: { borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(148,163,184,0.18)' },
   catImg: { width: '100%', height: 250 },
   catOverlay: { ...StyleSheet.absoluteFillObject, borderRadius: 16 },
   catBadge: { position: 'absolute', top: 10, left: 10, backgroundColor: '#d9f99d', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },

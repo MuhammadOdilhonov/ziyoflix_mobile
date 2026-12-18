@@ -17,7 +17,7 @@ import {
   BackHandler
 } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import { getCtTestByType, submitCtTest } from '../../services/apiCourseType';
 import { useTheme } from '../../context/ThemeContext';
 

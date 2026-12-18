@@ -7,7 +7,7 @@ export const getHomepageBanners = async () => {
     // Expecting { banners: [...] }
     return data?.banners || []
   } catch (err) {
-    console.error("getHomepageBanners error", err)
+    console.warn("getHomepageBanners error", err)
     return []
   }
 }

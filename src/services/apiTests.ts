@@ -11,7 +11,7 @@ export const getTestByVideoId = async (videoId) => {
     if (err.response?.status === 404) {
       return null
     }
-    console.error("getTestByVideoId error", err)
+    console.warn("getTestByVideoId error", err)
     return null
   }
 }
@@ -27,7 +27,7 @@ export const submitTestAnswers = async ({ test_id, answers }) => {
     const { data } = await apiService.post(`/tests/submit/`, payload)
     return data || null
   } catch (err) {
-    console.error("submitTestAnswers error", err)
+    console.warn("submitTestAnswers error", err)
     throw err
   }
 }
@@ -38,7 +38,7 @@ export const getMyTestResults = async () => {
     const { data } = await apiService.get(`/tests/my-results/`)
     return data?.results || []
   } catch (err) {
-    console.error("getMyTestResults error", err)
+    console.warn("getMyTestResults error", err)
     return []
   }
 }
@@ -51,7 +51,7 @@ export const getTestResultByVideoId = async (videoId) => {
     })
     return data?.results?.[0] || null
   } catch (err) {
-    console.error("getTestResultByVideoId error", err)
+    console.warn("getTestResultByVideoId error", err)
     return null
   }
 }

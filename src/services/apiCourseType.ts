@@ -11,7 +11,7 @@ export const getCtTestByType = async (courseTypeId) => {
     if (err.response?.status === 404) {
       return null
     }
-    console.error("getCtTestByType error", err)
+    console.warn("getCtTestByType error", err)
     return null
   }
 }
@@ -21,7 +21,7 @@ export const submitCtTest = async ({ test_id, answers }) => {
     const { data } = await apiService.post(`/ct-tests/submit/`, { test_id, answers })
     return data || null
   } catch (err) {
-    console.error("submitCtTest error", err)
+    console.warn("submitCtTest error", err)
     throw err
   }
 }
@@ -34,7 +34,7 @@ export const getMyCtTestResults = async ({ test_id, course_type_id } = {}) => {
     const { data } = await apiService.get(`/ct-tests/my-results/`, { params })
     return Array.isArray(data) ? data : []
   } catch (err) {
-    console.error("getMyCtTestResults error", err)
+    console.warn("getMyCtTestResults error", err)
     throw err
   }
 }
@@ -44,7 +44,7 @@ export const getCtTestResultById = async (resultId) => {
     const { data } = await apiService.get(`/ct-tests/results/${encodeURIComponent(String(resultId))}/`)
     return data || null
   } catch (err) {
-    console.error("getCtTestResultById error", err)
+    console.warn("getCtTestResultById error", err)
     throw err
   }
 }
@@ -56,7 +56,7 @@ export const getCtAssignmentByType = async (courseTypeId) => {
     return data || null
   } catch (err) {
     if (err?.response?.status === 404) return null
-    console.error("getCtAssignmentByType error", err)
+    console.warn("getCtAssignmentByType error", err)
     throw err
   }
 }
@@ -68,7 +68,7 @@ export const submitCtAssignment = async (formData) => {
     })
     return data || null
   } catch (err) {
-    console.error("submitCtAssignment error", err)
+    console.warn("submitCtAssignment error", err)
     throw err
   }
 }

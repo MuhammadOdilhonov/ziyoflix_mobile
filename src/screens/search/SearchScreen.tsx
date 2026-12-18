@@ -11,7 +11,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { BaseUrlReels } from '../../services/apiService';
 import {
@@ -25,7 +25,7 @@ import type { RootStackParamList } from '../../types';
 
 const TABS: { id: SearchTab; name: string }[] = [
   { id: 'all', name: 'Hammasi' },
-  { id: 'movies', name: 'Kino' },
+  { id: 'podcasts', name: 'Podkast' },
   { id: 'courses', name: 'Kurslar' },
   { id: 'course_videos', name: 'Darslar' },
   { id: 'channels', name: 'Kanal' },
@@ -58,7 +58,7 @@ export default function SearchScreen() {
   const flattenAll = (results: any): any[] => {
     if (!results) return [];
     const out: any[] = [];
-    (results.movies || []).forEach((m: any) => out.push({ ...m, __type: 'movies' }));
+    (results.podcasts || []).forEach((p: any) => out.push({ ...p, __type: 'podcasts' }));
     (results.courses || []).forEach((c: any) => out.push({ ...c, __type: 'courses' }));
     (results.course_videos || []).forEach((c: any) => out.push({ ...c, __type: 'course_videos' }));
     (results.channels || []).forEach((c: any) => out.push({ ...c, __type: 'channels' }));
@@ -107,14 +107,14 @@ export default function SearchScreen() {
 
   const openItem = (item: any) => {
     const type: SearchTab = item.__type;
-    if (type === 'movies') {
-      navigation.navigate('MovieDetails', { slug: item.slug, movieId: item.id });
+    if (type === 'podcasts') {
+      navigation.navigate('PodcastDetail', { slug: item.slug, podcast: item });
     } else if (type === 'channels') {
       navigation.navigate('ChannelProfile', { slug: item.username || item.slug, channelId: item.id });
     } else if (type === 'reels') {
       navigation.navigate('ReelsViewer', { reelId: item.id });
     } else if (type === 'courses') {
-      navigation.navigate('CourseDetail', { courseId: item.id });
+      navigation.navigate('CourseDetail', { courseSlug: item.slug, courseId: item.id });
     } else if (type === 'course_videos') {
       navigation.navigate('CourseDetail', { courseId: item.course_id || item.course || item.id });
     }
@@ -170,7 +170,7 @@ export default function SearchScreen() {
           <Ionicons name="search" size={20} color="#94a3b8" />
           <TextInput
             style={[styles.input, { color: theme.text }]}
-            placeholder="Kino, kurs, kanal qidirish..."
+            placeholder="Podkast, kurs, kanal qidirish..."
             placeholderTextColor="#94a3b8"
             value={query}
             onChangeText={setQuery}

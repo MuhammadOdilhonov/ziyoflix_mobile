@@ -7,6 +7,7 @@ import { AuthProvider } from './src/context/AuthContext';
 import { ThemeProvider } from './src/context/ThemeContext';
 import RootNavigation from './src/navigation';
 import NetworkStatusBar from './src/components/NetworkStatusBar';
+import NotificationBanner from './src/components/common/NotificationBanner';
 import Snow from './src/components/common/Snow';
 import { configureGoogleSignin } from './src/services/googleSignin';
 import type { RootStackParamList } from './src/types';
@@ -37,12 +38,13 @@ export default function App() {
         <ThemeProvider>
           <AuthProvider>
             <View style={styles.container}>
-              <StatusBar barStyle="light-content" backgroundColor="#0b1220" />
+              <StatusBar barStyle="light-content" />
               <NetworkStatusBar />
               <RootNavigation
                 navigationRef={navigationRef}
                 onStateChange={onNavigationStateChange}
               />
+              <NotificationBanner navigationRef={navigationRef} />
               {shouldShowSnow && <Snow />}
             </View>
           </AuthProvider>

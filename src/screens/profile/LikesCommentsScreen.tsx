@@ -1,5 +1,4 @@
-// @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,168 +6,144 @@ import {
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
-  SafeAreaView,
   Alert,
   Dimensions,
   RefreshControl,
-  Image,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
+import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { useNavigation } from '@react-navigation/native';
-import BaseUrlReels from '../../services/apiService';
 import { getLikesAndComments, getReelById } from '../../services/apiProfile';
 import { buildHlsUrl } from '../../services/apiReels';
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - 34) / 3; // 3 ta card, 16px padding, 1px gap
+const LIKE_COL_WIDTH = Math.floor((width - 44) / 3);
+
+function getCommentTargetInfo(field?: string): { label: string; color: string; icon: any } {
+  switch (field) {
+    case 'course_video_id':
+      return { label: 'Video darslik', color: '#38bdf8', icon: 'book-open' };
+    case 'reel_id':
+      return { label: 'Reels', color: '#f43f5e', icon: 'film' };
+    case 'channel_id':
+      return { label: 'Kanal', color: '#10b981', icon: 'users' };
+    case 'playlist_id':
+      return { label: 'Pleylist', color: '#a855f7', icon: 'layers' };
+    case 'movie_id':
+      return { label: 'Video', color: '#f59e0b', icon: 'video' };
+    default:
+      return { label: 'Izoh', color: '#10b981', icon: 'message-circle' };
+  }
+}
 
 export default function LikesCommentsScreen() {
   const { theme } = useTheme();
-  const navigation = useNavigation();
-  const [activeTab, setActiveTab] = useState('likes'); // 'likes' or 'comments'
-  const [likes, setLikes] = useState([]);
-  const [comments, setComments] = useState([]);
+  const navigation = useNavigation<any>();
+  const [activeTab, setActiveTab] = useState<'likes' | 'comments'>('likes');
+  const [likes, setLikes] = useState<any[]>([]);
+  const [comments, setComments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
-      setLoading(true);
       const data = await getLikesAndComments();
-      console.log('📊 LIKES & COMMENTS DATA:', JSON.stringify(data, null, 2));
-      console.log('❤️ LIKES COUNT:', data.likes?.length || 0);
-      console.log('💬 COMMENTS COUNT:', data.comments?.length || 0);
-      setLikes(data.likes || []);
-      setComments(data.comments || []);
-    } catch (error) {
-      console.error('❌ Error loading likes and comments:', error);
-      if (error.code === 'UNAUTHORIZED') {
-        Alert.alert('Xato', 'Ma\'lumotlarni ko\'rish uchun tizimga kiring');
-      } else {
-        Alert.alert('Xato', 'Ma\'lumotlarni yuklashda xatolik yuz berdi');
-      }
+      setLikes(Array.isArray(data?.likes) ? data.likes : []);
+      setComments(Array.isArray(data?.comments) ? data.comments : []);
+    } catch (error: any) {
+      console.warn('Error loading likes and comments:', error?.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, []);
 
-  const onRefresh = async () => {
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const onRefresh = () => {
     setRefreshing(true);
-    await loadData();
-    setRefreshing(false);
+    loadData();
   };
 
-  const openReel = async (reelId) => {
+  const openReel = async (reelId?: number) => {
+    if (!reelId) return;
     try {
-      console.log('🎬 Opening reel with ID:', reelId);
-      // Reel ma'lumotlarini olish
       const reelData = await getReelById(reelId);
-      console.log('✅ Reel data loaded:', JSON.stringify(reelData, null, 2));
-
-      // ReelsScreen ga yuborish
-      const reelsArray = [{
-        id: reelData.id,
-        title: reelData.title,
-        caption: reelData.caption,
-        hls_url: reelData.hls_playlist_url,
-        hls_playlist_url: reelData.hls_playlist_url,
-        file_url: reelData.file_url,
-        duration: reelData.duration,
-        likes_count: reelData.likes,
-        views: reelData.views,
-        reel_type: reelData.reel_type,
-      }];
-
-      console.log('🚀 Navigating to ReelsViewer with data:', reelsArray);
+      if (!reelData?.id) return;
+      const reelsArray = [
+        {
+          id: reelData.id,
+          title: reelData.title,
+          caption: reelData.caption,
+          hls_url: reelData.hls_playlist_url,
+          hls_playlist_url: reelData.hls_playlist_url,
+          file_url: reelData.file_url,
+          duration: reelData.duration,
+          likes_count: reelData.likes,
+          views: reelData.views,
+          reel_type: reelData.reel_type,
+        },
+      ];
       navigation.navigate('ReelsViewer', {
         reelId: reelData.id,
         channelReels: reelsArray,
         startIndex: 0,
         fromChannel: false,
       });
-    } catch (error) {
-      console.error('❌ Error loading reel:', error);
-      Alert.alert('Xato', 'Video yuklanmadi');
+    } catch (e) {
+      console.warn('Open reel failed:', e);
+      Alert.alert('Xato', 'Videoni ochib bo‘lmadi');
     }
   };
 
-  const renderLikeCard = ({ item }) => {
-    const posterUrl = item.reel__poster ? buildHlsUrl(item.reel__poster) : null;
-
+  const renderLikeCard = ({ item }: { item: any }) => {
+    const posterUrl = item.reel__poster ? buildHlsUrl(item.reel__poster) : undefined;
     return (
       <TouchableOpacity
-        style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, elevation: 2, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84 }]}
+        activeOpacity={0.86}
         onPress={() => openReel(item.reel_id)}
-        activeOpacity={0.7}
+        style={[styles.likeGridCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
       >
-        <View style={styles.cardImage}>
-          {/* Poster image */}
-          {posterUrl ? (
-            <Image
-              source={{ uri: posterUrl }}
-              style={styles.posterImage}
-              resizeMode="cover"
-            />
-          ) : null}
-
-          {/* Video icon overlay */}
-          <View style={styles.videoIconContainer}>
-            <Ionicons name="play-circle" size={40} color="rgba(255,255,255,0.9)" />
+        {posterUrl ? (
+          <ExpoImage source={{ uri: posterUrl }} style={styles.likePoster} contentFit="cover" autoplay />
+        ) : (
+          <View style={[styles.likePoster, { backgroundColor: '#1e293b', alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name="film" size={26} color="#94a3b8" />
           </View>
-
-          <View style={styles.likeBadge}>
-            <Ionicons name="heart" size={16} color="#ff3040" />
+        )}
+        <View style={styles.likeOverlay}>
+          <View style={styles.heartPill}>
+            <Ionicons name="heart" size={13} color="#ff3040" />
           </View>
-        </View>
-
-        <View style={styles.cardContent}>
-          <Text style={[styles.cardDate, { color: theme.text }]}>
-            {new Date(item.created_at).toLocaleDateString('uz-UZ', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            })}
+          <Text style={styles.likeDate} numberOfLines={1}>
+            {new Date(item.created_at).toLocaleDateString('uz-UZ')}
           </Text>
         </View>
       </TouchableOpacity>
     );
   };
 
-  const renderCommentCard = ({ item }) => {
-    const posterUrl = item.reel__poster ? buildHlsUrl(item.reel__poster) : null;
+  const renderCommentCard = ({ item }: { item: any }) => {
+    const targetInfo = getCommentTargetInfo(item.target_field);
+    const canOpenReel = Boolean(item.reel_id);
 
     return (
       <TouchableOpacity
-        style={[styles.commentCard, { backgroundColor: theme.card, borderColor: theme.border, elevation: 2, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84 }]}
-        onPress={() => openReel(item.reel_id)}
-        activeOpacity={0.7}
+        activeOpacity={canOpenReel ? 0.85 : 1}
+        onPress={() => canOpenReel && openReel(item.reel_id)}
+        style={[styles.commentCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
       >
-        <View style={[styles.commentCardLeft, { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1 }]}>
-          {/* Poster image */}
-          {posterUrl ? (
-            <Image
-              source={{ uri: posterUrl }}
-              style={styles.commentPosterImage}
-              resizeMode="cover"
-            />
-          ) : null}
-
-          {/* Video icon overlay */}
-          <View style={styles.commentVideoIcon}>
-            <Ionicons name="play-circle" size={32} color="rgba(255,255,255,0.9)" />
+        <View style={styles.commentTopRow}>
+          <View style={[styles.targetBadge, { backgroundColor: `${targetInfo.color}20` }]}>
+            <Feather name={targetInfo.icon} size={12} color={targetInfo.color} />
+            <Text style={[styles.targetBadgeText, { color: targetInfo.color }]}>{targetInfo.label}</Text>
           </View>
-        </View>
-
-        <View style={styles.commentCardRight}>
-          <Text style={[styles.commentText, { color: theme.text }]} numberOfLines={2}>
-            {item.text}
-          </Text>
-          <Text style={[styles.commentDate, { color: theme.text }]}>
+          <Text style={[styles.commentDate, { color: theme.placeholderText }]}>
             {new Date(item.created_at).toLocaleDateString('uz-UZ', {
               day: 'numeric',
               month: 'short',
@@ -177,156 +152,101 @@ export default function LikesCommentsScreen() {
           </Text>
         </View>
 
-        <View style={styles.commentBadge}>
-          <Ionicons name="chatbubble" size={16} color={theme.primary} />
-        </View>
+        <Text style={[styles.commentBody, { color: theme.text }]}>
+          “{item.text}”
+        </Text>
+
+        {canOpenReel && (
+          <View style={styles.openLinkRow}>
+            <Text style={[styles.openLinkText, { color: theme.primary }]}>Videoni ochish</Text>
+            <Feather name="arrow-up-right" size={14} color={theme.primary} />
+          </View>
+        )}
       </TouchableOpacity>
     );
   };
-
-  const renderEmptyLikes = () => (
-    <View style={styles.emptyContainer}>
-      <Ionicons name="heart-outline" size={64} color={theme.text} />
-      <Text style={[styles.emptyText, { color: theme.text }]}>
-        Like qilgan videolar yo'q
-      </Text>
-      <Text style={[styles.emptytext, { color: theme.text }]}>
-        Videolarni like qilish uchun heart tugmasini bosing
-      </Text>
-    </View>
-  );
-
-  const renderEmptyComments = () => (
-    <View style={styles.emptyContainer}>
-      <Ionicons name="chatbubble-outline" size={64} color={theme.text} />
-      <Text style={[styles.emptyText, { color: theme.text }]}>
-        Izohlar yo'q
-      </Text>
-      <Text style={[styles.emptytext, { color: theme.text }]}>
-        Videolarga izoh qoldiring
-      </Text>
-    </View>
-  );
-
-  if (loading) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="arrow-back" size={24} color={theme.text} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>
-            Like & Comment
-          </Text>
-          <View style={styles.backButton} />
-        </View>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.text }]}>
-            Yuklanmoqda...
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: theme.border }]}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={[styles.backBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
           onPress={() => navigation.goBack()}
         >
-          <Ionicons name="arrow-back" size={24} color={theme.text} />
+          <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>
-          Like & Comment
-        </Text>
-        <View style={styles.backButton} />
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Like va Izohlarim</Text>
+        <View style={{ width: 40 }} />
       </View>
 
-      {/* Tabs */}
-      <View style={[styles.tabsContainer, { borderBottomColor: theme.border }]}>
+      {/* Segmented Tabs */}
+      <View style={[styles.tabWrap, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <TouchableOpacity
-          style={[
-            styles.tab,
-            activeTab === 'likes' && { borderBottomColor: theme.primary, backgroundColor: theme.card }
-          ]}
           onPress={() => setActiveTab('likes')}
+          style={[styles.tabBtn, activeTab === 'likes' && { backgroundColor: '#f43f5e' }]}
         >
-          <Ionicons
-            name="heart"
-            size={20}
-            color={activeTab === 'likes' ? theme.primary : theme.text}
-          />
-          <Text style={[
-            styles.tabText,
-            { color: activeTab === 'likes' ? theme.primary : theme.text }
-          ]}>
-            Likes ({likes.length})
+          <Ionicons name="heart" size={15} color={activeTab === 'likes' ? '#fff' : theme.secondaryText} />
+          <Text style={[styles.tabText, { color: activeTab === 'likes' ? '#fff' : theme.secondaryText }]}>
+            Yoqtirilganlar ({likes.length})
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[
-            styles.tab,
-            activeTab === 'comments' && { borderBottomColor: theme.primary, backgroundColor: theme.card }
-          ]}
           onPress={() => setActiveTab('comments')}
+          style={[styles.tabBtn, activeTab === 'comments' && { backgroundColor: theme.primary }]}
         >
-          <Ionicons
-            name="chatbubble"
-            size={20}
-            color={activeTab === 'comments' ? theme.primary : theme.text}
-          />
-          <Text style={[
-            styles.tabText,
-            { color: activeTab === 'comments' ? theme.primary : theme.text }
-          ]}>
-            Comments ({comments.length})
+          <Feather name="message-circle" size={15} color={activeTab === 'comments' ? '#fff' : theme.secondaryText} />
+          <Text style={[styles.tabText, { color: activeTab === 'comments' ? '#fff' : theme.secondaryText }]}>
+            Izohlarim ({comments.length})
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Content */}
-      {activeTab === 'likes' ? (
+      {loading ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      ) : activeTab === 'likes' ? (
         <FlatList
-          key="likes-grid"
+          key="tab-likes"
           data={likes}
-          renderItem={renderLikeCard}
-          keyExtractor={(item) => item.id.toString()}
           numColumns={3}
-          contentContainerStyle={styles.gridContainer}
-          columnWrapperStyle={styles.row}
-          ListEmptyComponent={renderEmptyLikes}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
-            />
+          keyExtractor={(item, idx) => `like-${item.id || idx}`}
+          renderItem={renderLikeCard}
+          columnWrapperStyle={{ gap: 6 }}
+          contentContainerStyle={styles.listPad}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
+                <Ionicons name="heart-outline" size={32} color={theme.secondaryText} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Yoqtirilgan videolar yo'q</Text>
+              <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
+                Reels va videolarga bosilgan layklar shu yerda ko'rinadi
+              </Text>
+            </View>
           }
         />
       ) : (
         <FlatList
-          key="comments-list"
+          key="tab-comments"
           data={comments}
+          keyExtractor={(item, idx) => `com-${item.target_field || 'c'}-${item.id || idx}`}
           renderItem={renderCommentCard}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={styles.listContainer}
-          ListEmptyComponent={renderEmptyComments}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
-            />
+          contentContainerStyle={styles.listPad}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
+                <Feather name="message-circle" size={32} color={theme.secondaryText} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Hali izohlar yozilmagan</Text>
+              <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
+                Darslik va videolarga qoldirgan sharhlaringiz shu yerda saqlanadi
+              </Text>
+            </View>
           }
         />
       )}
@@ -335,181 +255,99 @@ export default function LikesCommentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.1)',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  backButton: {
+  backBtn: {
     width: 40,
     height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-  },
-  tabsContainer: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-  },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    gap: 8,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  gridContainer: {
-    padding: 16,
-  },
-  row: {
-    justifyContent: 'flex-start',
-    marginBottom: 10,
-  },
-  card: {
-    width: CARD_WIDTH,
-    marginRight: 1,
+    borderRadius: 12,
     borderWidth: 1,
-    borderRadius: 8,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-    margin: 1,
-  },
-  cardImage: {
-    width: CARD_WIDTH,
-    height: CARD_WIDTH * 1.3,
-    borderRadius: 8,
-    overflow: 'hidden',
-    justifyContent: 'center',
     alignItems: 'center',
-  },
-  posterImage: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-  },
-  videoIconContainer: {
-    position: 'absolute',
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  likeBadge: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+  headerTitle: { fontSize: 18, fontWeight: '800' },
+  tabWrap: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginVertical: 12,
+    padding: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
     borderRadius: 10,
-    padding: 3,
   },
-  cardContent: {
-    position: 'absolute',
-    bottom: 3,
-    left: 6,
-    right: 6,
-    marginBottom: 6,
-    paddingHorizontal: 4,
-  },
-  cardDate: {
-    fontSize: 10,
-    lineHeight: 12,
-  },
-  listContainer: {
-    padding: 16,
-  },
-  commentCard: {
-    flexDirection: 'row',
-    padding: 8,
-    borderRadius: 8,
-    marginBottom: 6,
+  tabText: { fontSize: 13, fontWeight: '700' },
+  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  listPad: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
+  likeGridCard: {
+    width: LIKE_COL_WIDTH,
+    aspectRatio: 9 / 15,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  commentCardLeft: {
-    width: 56,
-    height: 72,
-    borderRadius: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 8,
     overflow: 'hidden',
+    position: 'relative',
   },
-  commentPosterImage: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
+  likePoster: { width: '100%', height: '100%' },
+  likeOverlay: {
+    ...StyleSheet.absoluteFill,
+    padding: 8,
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(2, 6, 23, 0.25)',
   },
-  commentVideoIcon: {
-    position: 'absolute',
-    justifyContent: 'center',
+  heartPill: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.9)',
     alignItems: 'center',
-  },
-  commentCardRight: {
-    flex: 1,
     justifyContent: 'center',
+    alignSelf: 'flex-end',
   },
-  commentText: {
-    fontSize: 13,
-    marginBottom: 2,
-    lineHeight: 16,
+  likeDate: { color: '#fff', fontSize: 10.5, fontWeight: '700' },
+  commentCard: {
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 8,
   },
-  commentDate: {
-    fontSize: 10,
-    lineHeight: 12,
-  },
-  commentBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  commentTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  targetBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 60,
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginTop: 16,
-    marginBottom: 8,
+  targetBadgeText: { fontSize: 11.5, fontWeight: '700' },
+  commentDate: { fontSize: 11.5 },
+  commentBody: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  openLinkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' },
+  openLinkText: { fontSize: 12.5, fontWeight: '700' },
+  emptyBox: { alignItems: 'center', paddingVertical: 64, paddingHorizontal: 24 },
+  emptyIconWrap: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
   },
-  emptytext: {
-    fontSize: 14,
-    textAlign: 'center',
-    paddingHorizontal: 32,
-  },
+  emptyTitle: { fontSize: 16.5, fontWeight: '700', marginBottom: 6, textAlign: 'center' },
+  emptySub: { fontSize: 13.5, textAlign: 'center', lineHeight: 20 },
 });

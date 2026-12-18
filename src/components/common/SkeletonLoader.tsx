@@ -1,7 +1,7 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React from 'react';
 import { View, StyleSheet, Animated } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const SkeletonLoader = ({ width, height, borderRadius = 8, style }) => {
   const animatedValue = React.useRef(new Animated.Value(0)).current;

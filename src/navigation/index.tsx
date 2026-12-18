@@ -1,5 +1,5 @@
 import React, { useState, useEffect, type RefObject } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -8,7 +8,7 @@ import {
 } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps } from 'react';
 import AppHeader from '../components/common/AppHeader';
 
@@ -18,13 +18,22 @@ import SearchScreen from '../screens/search/SearchScreen';
 import HomeScreen from '../screens/home/HomeScreen';
 import ReelsScreen from '../screens/reels/ReelsScreen';
 import CommentsScreen from '../screens/reels/CommentsScreen';
-import MoviesScreen from '../screens/movies/MoviesScreen';
+import PodcastsScreen from '../screens/podcasts/PodcastsScreen';
+import PodcastDetailScreen from '../screens/podcasts/PodcastDetailScreen';
 import TutorialsScreen from '../screens/tutorials/TutorialsScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import StudentOverviewScreen from '../screens/profile/StudentOverviewScreen';
+import SkillsScreen from '../screens/profile/SkillsScreen';
+import LeaderboardScreen from '../screens/profile/LeaderboardScreen';
+import AchievementsScreen from '../screens/profile/AchievementsScreen';
+import MarketScreen from '../screens/profile/MarketScreen';
+import PlatformNewsScreen from '../screens/profile/PlatformNewsScreen';
 import SavedReelsScreen from '../screens/profile/SavedReelsScreen';
 import LikesCommentsScreen from '../screens/profile/LikesCommentsScreen';
 import SubmittedAssignmentsScreen from '../screens/profile/SubmittedAssignmentsScreen';
+import SubmissionDetailScreen from '../screens/profile/SubmissionDetailScreen';
 import TestResultsScreen from '../screens/profile/TestResultsScreen';
+import TestResultDetailScreen from '../screens/profile/TestResultDetailScreen';
 import WalletScreen from '../screens/profile/WalletScreen';
 import QRScannerScreen from '../screens/profile/QRScannerScreen';
 import CertificatesScreen from '../screens/profile/CertificatesScreen';
@@ -36,9 +45,6 @@ import MySubscriptionsScreen from '../screens/profile/MySubscriptionsScreen';
 import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import CategoryDetailScreen from '../screens/tutorials/CategoryDetailScreen';
-import MovieCategoryScreen from '../screens/movies/MovieCategoryScreen';
-import MovieDetailsScreen from '../screens/movies/MovieDetailsScreen';
-import MovieVideoScreen from '../screens/movies/MovieVideoScreen';
 import CourseDetailScreen from '../screens/tutorials/CourseDetailScreen';
 import VideoPlayerScreen from '../screens/tutorials/VideoPlayerScreen';
 import TestScreen from '../screens/tutorials/TestScreen';
@@ -71,17 +77,16 @@ const Tab = createBottomTabNavigator<MainTabsParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function Tabs() {
-  const { theme } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
 
   const iconMap: Record<string, FeatherName> = {
     Home: 'home',
     Reels: 'play-circle',
-    Movies: 'film',
-    Course: 'book',
-    Classroom: 'book-open',
+    Podcasts: 'video',
+    Course: 'book-open',
+    Classroom: 'layers',
     Channels: 'users',
-    Profile: 'user',
   };
 
   return (
@@ -92,29 +97,52 @@ function Tabs() {
         tabBarActiveTintColor: theme.activeTab,
         tabBarInactiveTintColor: theme.inactiveTab,
         tabBarStyle: {
-          backgroundColor: theme.tabBarBackground,
-          borderTopColor: theme.tabBarBorder,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          height: 56 + insets.bottom,
-          paddingBottom: Math.max(insets.bottom, 6),
+          position: 'absolute',
+          bottom: Math.max(insets.bottom, 10) + 8,
+          left: 14,
+          right: 14,
+          height: 64,
           paddingTop: 6,
+          paddingBottom: 6,
+          paddingHorizontal: 6,
+          borderRadius: 28,
+          borderTopWidth: 1,
+          borderWidth: 1,
+          borderColor: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.08)',
+          backgroundColor: isDarkMode ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.96)',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: isDarkMode ? 0.42 : 0.14,
+          shadowRadius: 18,
+          elevation: 14,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          marginTop: 0,
+          fontSize: 10.5,
+          fontWeight: '700',
+          marginTop: 1,
         },
-        tabBarIconStyle: {
-          marginBottom: 0,
-        },
-        tabBarIcon: ({ color, size }) => (
-          <Feather name={iconMap[route.name] ?? 'circle'} color={color} size={22} />
+        tabBarIcon: ({ color, focused }) => (
+          <View
+            style={[
+              styles.tabIconPill,
+              focused && {
+                backgroundColor: isDarkMode
+                  ? 'rgba(6, 182, 212, 0.18)'
+                  : 'rgba(16, 185, 129, 0.14)',
+              },
+            ]}
+          >
+            <Feather name={iconMap[route.name] ?? 'circle'} color={color} size={19} />
+          </View>
         ),
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Bosh sahifa' }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Asosiy' }} />
       <Tab.Screen name="Reels" component={ReelsScreen} options={{ headerShown: false, title: 'Reels' }} />
-      <Tab.Screen name="Movies" component={MoviesScreen} options={{ title: 'Kinolar' }} />
+      <Tab.Screen name="Podcasts" component={PodcastsScreen} options={{ title: 'Podkast' }} />
       <Tab.Screen name="Course" component={TutorialsScreen} options={{ title: 'Kurslar' }} />
       <Tab.Screen name="Classroom" component={ClassroomHomeScreen} options={{ headerShown: false, title: 'Sinflar' }} />
       <Tab.Screen name="Channels" component={ChannelsScreen} options={{ title: 'Kanallar' }} />
@@ -179,11 +207,19 @@ export default function RootNavigation({ navigationRef, onStateChange }: RootNav
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="Search" component={SearchScreen} />
         <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <Stack.Screen name="StudentOverview" component={StudentOverviewScreen} />
+        <Stack.Screen name="Skills" component={SkillsScreen} />
+        <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
+        <Stack.Screen name="Achievements" component={AchievementsScreen} />
+        <Stack.Screen name="Market" component={MarketScreen} />
+        <Stack.Screen name="PlatformNews" component={PlatformNewsScreen} />
         <Stack.Screen name="PurchasedCourses" component={PurchasedCoursesScreen} />
         <Stack.Screen name="SavedReels" component={SavedReelsScreen} />
         <Stack.Screen name="LikesComments" component={LikesCommentsScreen} />
         <Stack.Screen name="SubmittedAssignments" component={SubmittedAssignmentsScreen} />
+        <Stack.Screen name="SubmissionDetail" component={SubmissionDetailScreen} />
         <Stack.Screen name="TestResults" component={TestResultsScreen} />
+        <Stack.Screen name="TestResultDetail" component={TestResultDetailScreen} />
         <Stack.Screen name="Wallet" component={WalletScreen} />
         <Stack.Screen name="QRScanner" component={QRScannerScreen} />
         <Stack.Screen name="Certificates" component={CertificatesScreen} />
@@ -191,12 +227,10 @@ export default function RootNavigation({ navigationRef, onStateChange }: RootNav
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="MySubscriptions" component={MySubscriptionsScreen} />
         <Stack.Screen name="ChannelProfile" component={ChannelProfileScreen} />
+        <Stack.Screen name="PodcastDetail" component={PodcastDetailScreen} />
         <Stack.Screen name="ReelsViewer" component={ReelsScreen} />
         <Stack.Screen name="CommentsScreen" component={CommentsScreen as React.ComponentType} />
         <Stack.Screen name="CategoryDetail" component={CategoryDetailScreen} />
-        <Stack.Screen name="MovieCategory" component={MovieCategoryScreen} />
-        <Stack.Screen name="MovieDetails" component={MovieDetailsScreen} />
-        <Stack.Screen name="MovieVideo" component={MovieVideoScreen} />
         <Stack.Screen name="CourseDetail" component={CourseDetailScreen} />
         <Stack.Screen name="VideoPlayer" component={VideoPlayerScreen} />
         <Stack.Screen name="LessonTest" component={TestScreen} />
@@ -223,3 +257,13 @@ export default function RootNavigation({ navigationRef, onStateChange }: RootNav
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  tabIconPill: {
+    width: 40,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

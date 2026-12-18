@@ -8,7 +8,7 @@ import {
     ScrollView,
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 
 export default function ContentTypeSelectionScreen({ navigation, route }) {
     const { theme } = useTheme();

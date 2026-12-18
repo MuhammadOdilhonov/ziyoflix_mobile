@@ -11,7 +11,7 @@ export const getAssignmentsByVideo = async (videoId) => {
     if (err.response?.status === 404) {
       return { count: 0, next: null, previous: null, results: [] }
     }
-    console.error("getAssignmentsByVideo error", err)
+    console.warn("getAssignmentsByVideo error", err)
     return { count: 0, next: null, previous: null, results: [] }
   }
 }
@@ -31,7 +31,7 @@ export const submitAssignment = async ({ assignment_id, text_answer, external_li
     })
     return data || null
   } catch (err) {
-    console.error("submitAssignment error", err)
+    console.warn("submitAssignment error", err)
     throw err
   }
 }

@@ -14,7 +14,7 @@ import {
   RefreshControl,
   Image,
 } from 'react-native';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import { useTheme } from '../../context/ThemeContext';
 import { classroomAPI } from '../../services/apiClassroom';
 
@@ -550,6 +550,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 16,
+    paddingBottom: 112,
   },
   card: {
     borderRadius: 12,
@@ -643,7 +644,7 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: 20,
-    bottom: 20,
+    bottom: 98,
     width: 60,
     height: 60,
     borderRadius: 30,

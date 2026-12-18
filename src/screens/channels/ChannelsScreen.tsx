@@ -1,5 +1,5 @@
-// @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
-import React, { useEffect, useState } from 'react';
+// @ts-nocheck
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,27 +7,33 @@ import {
   FlatList,
   Image,
   TouchableOpacity,
-  SafeAreaView,
   ImageBackground,
-  Dimensions,
   ActivityIndicator,
-  RefreshControl
+  RefreshControl,
+  TextInput,
+  Share,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Feather from 'react-native-vector-icons/Feather';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { getChannels, subscribeChannel, unsubscribeChannel } from '../../services/apiChannels';
 import { useTheme } from '../../context/ThemeContext';
 import { checkLogin } from '../../utils/authUtils';
+import { BaseUrlReels } from '../../services/apiService';
 
-const { width } = Dimensions.get('window');
+function resolveMedia(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  return path.startsWith('/') ? `${BaseUrlReels}${path}` : `${BaseUrlReels}/${path}`;
+}
 
 export default function ChannelsScreen() {
   const { theme } = useTheme();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const [items, setItems] = useState([]);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
-
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = async (isRefresh = false) => {
@@ -48,16 +54,25 @@ export default function ChannelsScreen() {
     loadData();
   }, []);
 
-  // Separate component to handle subscription state for each card
-  const ChannelCard = ({ item, theme, navigation }) => {
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (ch: any) =>
+        (ch.title || '').toLowerCase().includes(q) ||
+        (ch.slug || '').toLowerCase().includes(q) ||
+        (ch.badge || '').toLowerCase().includes(q),
+    );
+  }, [items, query]);
+
+  const ChannelCard = ({ item }: { item: any }) => {
     const initialSubscribed = item.is_subscribed || item.is_subscripted || false;
     const [isSubscribed, setIsSubscribed] = useState(initialSubscribed);
     const [subscribing, setSubscribing] = useState(false);
 
     const handleSubscribe = async () => {
       const isLogged = await checkLogin(navigation);
-      if (!isLogged) return;
-      if (subscribing) return;
+      if (!isLogged || subscribing) return;
       setSubscribing(true);
       try {
         if (isSubscribed) {
@@ -74,89 +89,84 @@ export default function ChannelsScreen() {
       }
     };
 
+    const handleShare = () => {
+      Share.share({
+        message: `${item.title} — ZiyoFlix\nhttps://ziyoflix.uz/channels/${item.slug}`,
+      }).catch(() => {});
+    };
+
+    const bannerUri = resolveMedia(item.banner || item.avatar);
+    const avatarUri = resolveMedia(item.avatar);
+
     return (
       <TouchableOpacity
-        activeOpacity={0.85}
+        activeOpacity={0.86}
         onPress={() => navigation.navigate('ChannelProfile', { channel: item })}
-        style={styles.cardWrapper}
+        style={[styles.cardWrapper, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
       >
-        {/* Banner */}
-        <ImageBackground
-          source={{ uri: item.banner || item.avatar }}
-          style={styles.banner}
-          imageStyle={{ borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
-        >
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.8)']}
-            style={styles.bannerGradient}
-          />
-          {/* Badge */}
-          {item.badge && (
+        <ImageBackground source={{ uri: bannerUri }} style={styles.banner}>
+          <LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
+          {!!item.badge && (
             <View style={styles.badgeContainer}>
               <Text style={styles.badgeText}>{item.badge}</Text>
             </View>
           )}
         </ImageBackground>
 
-        {/* Avatar overlap */}
         <View style={styles.avatarOverlapContainer}>
-          <View style={[styles.avatarWrapper, { backgroundColor: theme.background }]}>
-            <Image source={{ uri: item.avatar }} style={styles.avatar} />
+          <View style={[styles.avatarWrapper, { backgroundColor: theme.cardBackground }]}>
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={styles.avatar} />
+            ) : (
+              <View style={[styles.avatar, { alignItems: 'center', justifyContent: 'center', backgroundColor: theme.secondary }]}>
+                <Feather name="user" size={26} color={theme.primary} />
+              </View>
+            )}
             {item.verified && (
-              <View style={styles.verifiedBadge}>
+              <View style={[styles.verifiedBadge, { borderColor: theme.cardBackground }]}>
                 <Feather name="check" size={12} color="#fff" />
               </View>
             )}
           </View>
         </View>
 
-        {/* Content */}
-        <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          {/* Title */}
-          <Text style={[styles.title, { color: '#22c55e' }]} numberOfLines={1}>
+        <View style={styles.cardBody}>
+          <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
             {item.title}
           </Text>
-
-          {/* Slug */}
-          <Text style={[styles.slug, { color: theme.secondaryText }]} numberOfLines={1}>
+          <Text style={[styles.slug, { color: theme.primary }]} numberOfLines={1}>
             @{item.slug}
           </Text>
+          {!!item.description && (
+            <Text style={[styles.description, { color: theme.secondaryText }]} numberOfLines={2}>
+              {item.description}
+            </Text>
+          )}
 
-          {/* Description */}
-          <Text style={[styles.description, { color: theme.secondaryText }]} numberOfLines={2}>
-            {item.description}
-          </Text>
-
-          {/* Stats Row */}
-          <View style={styles.statsRow}>
+          <View style={[styles.statsRow, { backgroundColor: theme.background, borderColor: theme.border }]}>
             <View style={styles.statItem}>
               <Text style={[styles.statValue, { color: theme.text }]}>
-                {item.subscriber_count ? (item.subscriber_count / 1000).toFixed(1) : 0}K
+                {(item.subscriber_count || 0).toLocaleString()}
               </Text>
               <Text style={[styles.statLabel, { color: theme.secondaryText }]}>obunachi</Text>
             </View>
-            <View style={styles.statDivider} />
+            <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
             <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: theme.text }]}>
-                {item.videos_count || 0}
-              </Text>
+              <Text style={[styles.statValue, { color: theme.text }]}>{item.videos_count || 0}</Text>
               <Text style={[styles.statLabel, { color: theme.secondaryText }]}>video</Text>
             </View>
-            <View style={styles.statDivider} />
+            <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
             <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: theme.text }]}>
-                {item.rating_avg || 0.0}
-              </Text>
+              <Text style={[styles.statValue, { color: theme.text }]}>{item.rating_avg || '0.0'}</Text>
               <Text style={[styles.statLabel, { color: theme.secondaryText }]}>reyting</Text>
             </View>
           </View>
 
-          {/* Action Buttons */}
           <View style={styles.actionsContainer}>
             <TouchableOpacity
               style={[
                 styles.primaryBtn,
-                { backgroundColor: isSubscribed ? theme.border : '#22c55e' }
+                { backgroundColor: isSubscribed ? theme.secondary : '#10b981' },
               ]}
               onPress={handleSubscribe}
             >
@@ -164,7 +174,11 @@ export default function ChannelsScreen() {
                 <ActivityIndicator size="small" color={isSubscribed ? theme.text : '#fff'} />
               ) : (
                 <>
-                  <Feather name={isSubscribed ? "check" : "user-plus"} size={16} color={isSubscribed ? theme.text : "#fff"} />
+                  <Feather
+                    name={isSubscribed ? 'check' : 'user-plus'}
+                    size={15}
+                    color={isSubscribed ? theme.text : '#fff'}
+                  />
                   <Text style={[styles.primaryBtnText, isSubscribed && { color: theme.text }]}>
                     {isSubscribed ? 'Obunadasiz' : "Obuna bo'lish"}
                   </Text>
@@ -173,13 +187,16 @@ export default function ChannelsScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.iconBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+              style={[styles.iconBtn, { backgroundColor: theme.background, borderColor: theme.border }]}
               onPress={() => navigation.navigate('ChannelProfile', { channel: item })}
             >
               <Feather name="arrow-right" size={16} color={theme.primary} />
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.iconBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <TouchableOpacity
+              style={[styles.iconBtn, { backgroundColor: theme.background, borderColor: theme.border }]}
+              onPress={handleShare}
+            >
               <Feather name="share-2" size={16} color={theme.primary} />
             </TouchableOpacity>
           </View>
@@ -189,227 +206,135 @@ export default function ChannelsScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: '#22c55e' }]}>Kanallar</Text>
-        <Text style={[styles.headerSubtitle, { color: theme.secondaryText }]}>
-          Eng yaxshi o'qituvchilardan video darslarni ko'ring
-        </Text>
-      </View>
-
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <Image source={require('../../../assets/loading.gif')} style={styles.loadingGif} resizeMode="contain" />
-          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kanallar yuklanmoqda...</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => <ChannelCard item={item} theme={theme} navigation={navigation} />}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadData(true)}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
-            />
-          }
-        />
-      )}
+    <SafeAreaView edges={['left', 'right']} style={[styles.container, { backgroundColor: theme.background }]}>
+      <FlatList
+        data={loading ? [] : filtered}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={({ item }) => <ChannelCard item={item} />}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={theme.primary} colors={[theme.primary]} />
+        }
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={[styles.headerTitle, { color: theme.text }]}>Kanallar</Text>
+            <Text style={[styles.headerSubtitle, { color: theme.secondaryText }]}>
+              Eng yaxshi o'qituvchilar va mualliflar kanallari
+            </Text>
+            <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
+              <Feather name="search" size={17} color={theme.placeholderText} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Kanal qidirish..."
+                placeholderTextColor={theme.placeholderText}
+                style={[styles.searchInput, { color: theme.inputText }]}
+              />
+              {!!query && (
+                <TouchableOpacity onPress={() => setQuery('')}>
+                  <Feather name="x" size={16} color={theme.secondaryText} />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={theme.primary} />
+              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kanallar yuklanmoqda...</Text>
+            </View>
+          ) : (
+            <View style={styles.loadingContainer}>
+              <Feather name="users" size={34} color={theme.secondaryText} />
+              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kanallar topilmadi</Text>
+            </View>
+          )
+        }
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0b1220',
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 8,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#22c55e',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: '#94a3b8',
-    fontWeight: '500',
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 20,
-  },
-  cardWrapper: {
+  container: { flex: 1 },
+  header: { paddingTop: 10, paddingBottom: 6, gap: 6 },
+  headerTitle: { fontSize: 26, fontWeight: '900', letterSpacing: -0.4 },
+  headerSubtitle: { fontSize: 13.5, marginBottom: 6 },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     borderRadius: 16,
-    overflow: 'hidden',
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    height: 46,
   },
-  banner: {
-    width: '100%',
-    height: 140,
-    marginBottom: -45,
-    justifyContent: 'flex-end',
-  },
-  bannerGradient: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
+  searchInput: { flex: 1, fontSize: 14 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 112, gap: 18 },
+  cardWrapper: { borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
+  banner: { width: '100%', height: 128 },
   badgeContainer: {
     position: 'absolute',
     top: 12,
     right: 12,
-    backgroundColor: 'rgba(139, 92, 246, 0.9)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
-  badgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  avatarOverlapContainer: {
-    alignItems: 'center',
-    marginTop: -30,
-    marginBottom: 12,
-    zIndex: 10,
-  },
-  avatarWrapper: {
-    position: 'relative',
-    padding: 3,
-    borderRadius: 50,
-    backgroundColor: '#0b1220',
-  },
-  avatar: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    borderWidth: 3,
-    borderColor: '#22c55e',
-  },
+  badgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  avatarOverlapContainer: { alignItems: 'center', marginTop: -38, zIndex: 10 },
+  avatarWrapper: { position: 'relative', padding: 4, borderRadius: 42 },
+  avatar: { width: 72, height: 72, borderRadius: 36, borderWidth: 2.5, borderColor: '#10b981' },
   verifiedBadge: {
     position: 'absolute',
-    bottom: 0,
-    right: 0,
+    bottom: 2,
+    right: 2,
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#22c55e',
+    backgroundColor: '#10b981',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#0b1220',
   },
-  card: {
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1f2937',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    marginTop: -20,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#22c55e',
-    marginBottom: 4,
-    textAlign: 'center',
-  },
-  slug: {
-    fontSize: 12,
-    color: '#94a3b8',
-    textAlign: 'center',
-    marginBottom: 8,
-    fontWeight: '500',
-  },
-  description: {
-    fontSize: 12,
-    color: '#cbd5e1',
-    textAlign: 'center',
-    marginBottom: 14,
-    lineHeight: 18,
-  },
+  cardBody: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 6, alignItems: 'center', gap: 6 },
+  title: { fontSize: 18, fontWeight: '900', textAlign: 'center' },
+  slug: { fontSize: 12.5, fontWeight: '700' },
+  description: { fontSize: 13, textAlign: 'center', lineHeight: 18, marginTop: 2 },
   statsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingVertical: 12,
-    marginBottom: 14,
-    backgroundColor: 'rgba(59, 130, 246, 0.08)',
-    borderRadius: 12,
+    width: '100%',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 10,
+    marginTop: 8,
   },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#e5e7eb',
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: '#94a3b8',
-    fontWeight: '600',
-  },
-  statDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: 'rgba(148, 163, 184, 0.2)',
-  },
-  actionsContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
+  statItem: { flex: 1, alignItems: 'center' },
+  statValue: { fontSize: 15, fontWeight: '900' },
+  statLabel: { fontSize: 11, marginTop: 2 },
+  statDivider: { width: 1, height: '100%' },
+  actionsContainer: { flexDirection: 'row', width: '100%', gap: 8, marginTop: 10 },
   primaryBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#22c55e',
+    gap: 6,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 14,
   },
-  primaryBtnText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '800',
-  },
+  primaryBtnText: { color: '#fff', fontSize: 13.5, fontWeight: '800' },
   iconBtn: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: '#1f2937',
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#2d3748',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  loadingContainer: {
-    alignItems: 'center',
-    paddingVertical: 100,
-  },
-  loadingGif: { width: 100, height: 100 },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-    fontWeight: '700',
-    opacity: 0.9,
-  },
+  loadingContainer: { paddingVertical: 56, alignItems: 'center', gap: 10 },
+  loadingText: { fontSize: 13.5, fontWeight: '600' },
 });

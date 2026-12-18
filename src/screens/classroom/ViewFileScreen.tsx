@@ -13,10 +13,9 @@ import {
     ScrollView,
     Linking
 } from 'react-native';
-import Feather from 'react-native-vector-icons/Feather';
-import RNFS from 'react-native-fs';
-import FileViewer from 'react-native-file-viewer';
-import Share from 'react-native-share';
+import Feather from '@expo/vector-icons/Feather';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../context/ThemeContext';
 import Toast from '../../components/Toast';
 
@@ -149,19 +148,14 @@ export default function ViewFileScreen({ navigation, route }) {
         return mimeTypes[extension] || 'application/octet-stream';
     };
 
-    // Download a remote file to a local path and return that path
-    const downloadToLocal = async (dir) => {
+    // Download a remote file to a local path and return that URI
+    const downloadToLocal = async () => {
         const extension = getFileExtension();
         const downloadFileName = fileName || `file.${extension}`;
-        // Sanitize file name for the filesystem
         const safeName = downloadFileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const localPath = `${dir}/${safeName}`;
-        const { promise } = RNFS.downloadFile({ fromUrl: fileUrl, toFile: localPath });
-        const res = await promise;
-        if (res.statusCode && res.statusCode >= 400) {
-            throw new Error(`HTTP ${res.statusCode}`);
-        }
-        return localPath;
+        const destFile = new File(Paths.document, safeName);
+        const downloaded = await File.downloadFileAsync(fileUrl, destFile, { idempotent: true });
+        return downloaded.uri;
     };
 
     const handleOpenInExternalApp = async () => {
@@ -172,11 +166,14 @@ export default function ViewFileScreen({ navigation, route }) {
             setToastType('info');
             setShowToast(true);
 
-            const localPath = await downloadToLocal(RNFS.DocumentDirectoryPath);
-            console.log('File downloaded to:', localPath);
+            const localUri = await downloadToLocal();
+            console.log('File downloaded to:', localUri);
 
-            // react-native-file-viewer handles content URIs/Intents on Android & iOS
-            await FileViewer.open(localPath, { showOpenWithDialog: true });
+            if (await Sharing.isAvailableAsync()) {
+                await Sharing.shareAsync(localUri, { mimeType: getMimeType() });
+            } else {
+                await Linking.openURL(fileUrl);
+            }
 
             setLoading(false);
             setToastMessage('Fayl ochildi');
@@ -197,16 +194,17 @@ export default function ViewFileScreen({ navigation, route }) {
             setToastType('info');
             setShowToast(true);
 
-            const localPath = await downloadToLocal(RNFS.DocumentDirectoryPath);
-            console.log('File downloaded to:', localPath);
+            const localUri = await downloadToLocal();
+            console.log('File downloaded to:', localUri);
 
             setLoading(false);
             setToastMessage('Fayl yuklab olindi');
             setToastType('success');
             setShowToast(true);
 
-            // Offer to share/save the file after download
-            await Share.open({ url: `file://${localPath}`, type: getMimeType() }).catch(() => {});
+            if (await Sharing.isAvailableAsync()) {
+                await Sharing.shareAsync(localUri, { mimeType: getMimeType() }).catch(() => {});
+            }
         } catch (error) {
             console.error('Download error:', error);
             setLoading(false);

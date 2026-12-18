@@ -15,7 +15,7 @@ export const getVideoProgress = async (videoId) => {
       created_at: null
     }
   } catch (err) {
-    console.error("getVideoProgress error", err)
+    console.warn("getVideoProgress error", err)
     return { 
       id: null,
       course_video: videoId,
@@ -34,7 +34,7 @@ export const updateVideoProgress = async (videoId, progressData) => {
     const { data } = await apiService.patch(`/progress/video/${encodeURIComponent(String(videoId))}/`, progressData)
     return data || null
   } catch (err) {
-    console.error("updateVideoProgress error", err)
+    console.warn("updateVideoProgress error", err)
     throw err
   }
 }
@@ -45,7 +45,7 @@ export const saveVideoProgress = async (videoId, progressData) => {
     const { data } = await apiService.post(`/progress/video/${encodeURIComponent(String(videoId))}/`, progressData)
     return data || null
   } catch (err) {
-    console.error("saveVideoProgress error", err)
+    console.warn("saveVideoProgress error", err)
     throw err
   }
 }
@@ -63,7 +63,7 @@ export const getCourseProgress = async (courseSlug) => {
       types: [] 
     }
   } catch (err) {
-    console.error("getCourseProgress error", err)
+    console.warn("getCourseProgress error", err)
     return { 
       course_id: null,
       course_slug: courseSlug,

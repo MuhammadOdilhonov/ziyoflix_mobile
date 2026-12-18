@@ -44,6 +44,7 @@ export interface AuthResult {
 
 export interface LoginCredentials {
   email?: string;
+  username?: string;
   phone?: string;
   password: string;
 }
@@ -186,7 +187,9 @@ export type RootStackParamList = {
   SavedReels: undefined;
   LikesComments: undefined;
   SubmittedAssignments: undefined;
+  SubmissionDetail: { submissionId: number | string; title?: string; item?: any };
   TestResults: undefined;
+  TestResultDetail: { resultId: number | string; title?: string; item?: any };
   Wallet: undefined;
   QRScanner: undefined;
   Certificates: undefined;
@@ -197,10 +200,14 @@ export type RootStackParamList = {
   ReelsViewer: { reelId?: string | number } | undefined;
   CommentsScreen: { reelId?: string | number } | undefined;
   CategoryDetail: { categoryId?: string } | undefined;
-  MovieCategory: { categoryId?: string; name?: string } | undefined;
-  MovieDetails: { movieId?: number | string; slug?: string } | undefined;
-  MovieVideo: { movieId?: number | string; url?: string } | undefined;
-  CourseDetail: { courseId?: number | string } | undefined;
+  PodcastDetail: { slug: string; podcast?: unknown } | undefined;
+  StudentOverview: undefined;
+  Skills: undefined;
+  Leaderboard: undefined;
+  Achievements: undefined;
+  Market: undefined;
+  PlatformNews: undefined;
+  CourseDetail: { courseId?: number | string; courseSlug?: string } | undefined;
   VideoPlayer: { url?: string; title?: string } | undefined;
   LessonTest: { testId?: number | string } | undefined;
   TaskUpload: { taskId?: number | string } | undefined;
@@ -227,7 +234,7 @@ export type RootStackParamList = {
 export type MainTabsParamList = {
   Home: undefined;
   Reels: undefined;
-  Movies: undefined;
+  Podcasts: undefined;
   Course: undefined;
   Classroom: undefined;
   Channels: undefined;

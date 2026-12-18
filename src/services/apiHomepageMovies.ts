@@ -12,7 +12,7 @@ export const getHomepageMovies = async () => {
     const { data: recent } = await apiService.get(`/get-movies/`)
     return recent?.results || []
   } catch (err) {
-    console.error("getHomepageMovies error", err)
+    console.warn("getHomepageMovies error", err)
     return []
   }
 }

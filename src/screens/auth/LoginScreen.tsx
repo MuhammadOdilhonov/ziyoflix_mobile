@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import SuccessModal from '../../components/SuccessModal';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import CountryPicker from '../../components/common/CountryPicker';
 import Snow from '../../components/common/Snow';
 import { devicesAPI } from '../../services/apiDevices';
@@ -47,7 +47,7 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
     setTimeout(() => {
       setShowSuccessModal(false);
       navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
-    }, 2500);
+    }, 900);
   };
 
   // ── Native Google Sign-In ──────────────────────────────────
@@ -102,12 +102,15 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
       let payload: LoginCredentials;
 
       if (loginMethod === 'email') {
-        if (!email.trim() || !password) {
-          Alert.alert('Xatolik', 'Email va parolni kiriting');
+        const rawIdentifier = email.trim();
+        if (!rawIdentifier || !password) {
+          Alert.alert('Xatolik', 'Email/username va parolni kiriting');
           setLoading(false);
           return;
         }
-        payload = { email: email.trim(), password };
+        payload = rawIdentifier.includes('@')
+          ? { email: rawIdentifier, password }
+          : ({ username: rawIdentifier, password } as LoginCredentials);
       } else {
         if (!phone.trim() || !password) {
           Alert.alert('Xatolik', 'Telefon raqam va parolni kiriting');
@@ -154,7 +157,7 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
             style={{ marginRight: 8 }}
           />
           <Text style={[styles.tabText, { color: loginMethod === 'email' ? 'white' : theme.secondaryText }]}>
-            Email
+            Email / Login
           </Text>
         </TouchableOpacity>
 
@@ -176,13 +179,14 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
 
       {loginMethod === 'email' ? (
         <View>
-          <Text style={[styles.label, { color: theme.text }]}>Email manzil</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Email yoki Username</Text>
           <TextInput
-            placeholder="email@example.com"
+            placeholder="email@example.com yoki username"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
-            keyboardType="email-address"
+            autoCorrect={false}
+            keyboardType="default"
             style={[
               styles.input,
               { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.inputText },

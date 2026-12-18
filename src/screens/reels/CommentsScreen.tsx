@@ -14,7 +14,7 @@ import {
   Alert,
   Image,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { fetchComments, postComment } from '../../services/apiComent';
 import { BaseUrlReels } from '../../services/apiService';
@@ -391,13 +391,41 @@ export default function CommentsScreen({ route, navigation, onClose, isModal = f
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 16 : 0}
       >
-        <View style={[styles.inputContainer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
-          <Image
-            source={{ uri: BaseUrlReels + user.avatar }}
-            style={styles.inputAvatar}
-          />
+        <View
+          style={[
+            styles.inputContainer,
+            {
+              backgroundColor: theme.background,
+              borderTopColor: theme.border,
+              paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+            },
+          ]}
+        >
+          {user?.avatar ? (
+            <Image
+              source={{
+                uri: user.avatar.startsWith('http')
+                  ? user.avatar
+                  : `${BaseUrlReels}${user.avatar.startsWith('/') ? '' : '/'}${user.avatar}`,
+              }}
+              style={styles.inputAvatar}
+            />
+          ) : (
+            <View
+              style={[
+                styles.inputAvatar,
+                {
+                  backgroundColor: theme.cardBackground,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+              ]}
+            >
+              <Ionicons name="person" size={16} color={theme.secondaryText} />
+            </View>
+          )}
           <View style={styles.inputGroup}>
             <TextInput
               value={commentText}
@@ -418,7 +446,7 @@ export default function CommentsScreen({ route, navigation, onClose, isModal = f
               style={[
                 styles.sendButton,
                 {
-                  backgroundColor: commentText.trim() && !posting ? theme.primary : theme.disabled,
+                  backgroundColor: commentText.trim() && !posting ? theme.primary : theme.border,
                 }
               ]}
             >

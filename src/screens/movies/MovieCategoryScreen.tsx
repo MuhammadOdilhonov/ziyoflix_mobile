@@ -2,8 +2,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, SafeAreaView, TextInput, TouchableOpacity, ImageBackground, ActivityIndicator, Alert, RefreshControl, Animated } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import Feather from 'react-native-vector-icons/Feather';
-import LinearGradient from 'react-native-linear-gradient';
+import Feather from '@expo/vector-icons/Feather';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getCategoryDetail, getMoviesByCategory } from '../../services/apiMovies';
 import { useTheme } from '../../context/ThemeContext';
 

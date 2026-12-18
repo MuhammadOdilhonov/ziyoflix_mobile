@@ -5,20 +5,40 @@ import type { AuthResult, RegisterPayload, User } from '../types';
 
 interface RegisterApiData {
   message?: string;
+  error?: string;
   access?: string;
   refresh?: string;
   user?: User;
+  device?: { id?: number | string };
 }
 
 /** Yangi foydalanuvchini ro'yxatdan o'tkazadi va token'larni saqlaydi. */
 export const register = async (payload: RegisterPayload): Promise<AuthResult> => {
   try {
-    const response = await apiService.post<RegisterApiData>(`/users/signup/`, payload);
+    let deviceInfo: Record<string, unknown> = {};
+    try {
+      const { devicesAPI } = await import('./apiDevices');
+      deviceInfo = await devicesAPI.getDeviceInfo();
+    } catch {
+      deviceInfo = {
+        device_id: `expo-fallback-${Date.now()}`,
+        device_name: 'Ziyo Flix Mobile',
+        device_type: 'mobile',
+      };
+    }
+
+    const response = await apiService.post<RegisterApiData>(`/users/signup/`, {
+      ...payload,
+      ...deviceInfo,
+    });
     const data = response?.data ?? {};
 
     if (data.access) await AsyncStorage.setItem('access', data.access);
     if (data.refresh) await AsyncStorage.setItem('refresh', data.refresh);
     if (data.user) await AsyncStorage.setItem('user', JSON.stringify(data.user));
+    if (data.device?.id) {
+      await AsyncStorage.setItem('ziyo_flix_device_db_id', String(data.device.id));
+    }
 
     return {
       success: true,
@@ -38,9 +58,10 @@ function resolveRegisterError(error: unknown): string {
     if (error.response) {
       const status = error.response.status;
       const errorData = error.response.data as
-        | { username?: string; email?: string; password?: string; message?: string }
+        | { username?: string; email?: string; password?: string; message?: string; error?: string }
         | undefined;
       if (status === 400) {
+        if (errorData?.error) return errorData.error;
         if (errorData?.username) return 'Bu username allaqachon mavjud';
         if (errorData?.email) return "Bu email allaqachon ro'yxatdan o'tgan";
         if (errorData?.password) return 'Parol juda oddiy yoki qisqa';
@@ -50,7 +71,7 @@ function resolveRegisterError(error: unknown): string {
     } else if (error.code === 'ECONNABORTED') {
       return "So'rov vaqti tugadi. Qaytadan urinib ko'ring";
     } else if (error.request) {
-      return "Internet aloqasi yo'q. Wi-Fi yoki mobil internetni tekshiring";
+      return "Serverga ulanib bo'lmadi. Wi-Fi va backend (8001-port) ishlayotganini tekshiring.";
     }
   }
   return "Ro'yxatdan o'tishda xatolik yuz berdi";

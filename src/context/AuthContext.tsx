@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { success: false, error: result.error };
     } catch (error) {
-      console.error('Login error in context:', error);
+      console.warn('Login error in context:', error);
       return { success: false, error: "Noma'lum xatolik yuz berdi" };
     } finally {
       setLoading(false);
@@ -102,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { success: false, error: result.error };
     } catch (error) {
-      console.error('Register error in context:', error);
+      console.warn('Register error in context:', error);
       return { success: false, error: "Noma'lum xatolik yuz berdi" };
     } finally {
       setLoading(false);
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { success: false, error: result.error };
     } catch (error) {
-      console.error('Google Auth error in context:', error);
+      console.warn('Google Auth error in context:', error);
       return { success: false, error: "Noma'lum xatolik yuz berdi" };
     } finally {
       setLoading(false);
@@ -139,32 +139,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async (): Promise<void> => {
     try {
-      const devicesRes = await devicesAPI.getAllDevices();
-      if (devicesRes.success && devicesRes.data?.results) {
-        const savedDeviceStr = await AsyncStorage.getItem('ziyo_device_info');
-        const savedDevice = savedDeviceStr ? JSON.parse(savedDeviceStr) : null;
-        if (savedDevice) {
-          const matchingDevice = devicesRes.data.results.find(
-            (d: { device_name?: string; id?: number | string }) =>
-              d.device_name === savedDevice.device_name || d.id === savedDevice.id,
-          );
-          if (matchingDevice) {
-            await devicesAPI.logoutDevice(matchingDevice.id);
-          }
+      const currentToken = await AsyncStorage.getItem('access');
+      if (currentToken) {
+        const storedDbId = await AsyncStorage.getItem('ziyo_flix_device_db_id');
+        if (storedDbId) {
+          await devicesAPI.logoutDevice(storedDbId);
         }
       }
-      await signOutGoogle();
-      const isDarkMode = await AsyncStorage.getItem('isDarkMode');
-      await AsyncStorage.clear();
-      if (isDarkMode !== null) await AsyncStorage.setItem('isDarkMode', isDarkMode);
-      setUser(null);
-      setToken(null);
     } catch (error) {
-      console.error('Logout error:', error);
+      console.warn('Logout device cleanup error:', error);
+    } finally {
       await signOutGoogle();
-      const isDarkMode = await AsyncStorage.getItem('isDarkMode');
-      await AsyncStorage.clear();
-      if (isDarkMode !== null) await AsyncStorage.setItem('isDarkMode', isDarkMode);
+      const keys = await AsyncStorage.getAllKeys();
+      const keep = ['alreadyLaunched', 'theme', 'theme_preference', 'ziyo_flix_device_id'];
+      const toRemove = keys.filter((k) => !keep.includes(k));
+      if (toRemove.length > 0) {
+        await AsyncStorage.multiRemove(toRemove);
+      }
       setUser(null);
       setToken(null);
     }

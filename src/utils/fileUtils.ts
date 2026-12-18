@@ -1,7 +1,7 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import { Alert } from 'react-native';
-import DocumentPicker, { types as DocumentTypes } from 'react-native-document-picker';
-import { launchImageLibrary } from 'react-native-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 
 /**
  * Opens a document picker for selecting files
@@ -21,49 +21,47 @@ export const pickDocument = async (options = {}) => {
             options.allowedMimeTypes.every(type => type.startsWith('image/'));
 
         if (isStrictImageRequest) {
-            // Use react-native-image-picker for strict image requests
-            const result = await launchImageLibrary({
-                mediaType: 'photo',
+            const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) {
+                Alert.alert('Ruxsat kerak', "Rasm tanlash uchun galereyaga ruxsat bering.");
+                return null;
+            }
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
                 quality: 1,
-                selectionLimit: 1,
             });
 
-            if (!result.didCancel && result.assets && result.assets.length > 0) {
+            if (!result.canceled && result.assets && result.assets.length > 0) {
                 const asset = result.assets[0];
                 return {
                     uri: asset.uri,
                     name: asset.fileName || (asset.uri ? asset.uri.split('/').pop() : 'image.jpg'),
                     size: asset.fileSize,
-                    type: asset.type || 'image/jpeg', // Fallback
+                    type: asset.mimeType || 'image/jpeg',
                     width: asset.width,
                     height: asset.height
                 };
             }
         } else {
-            // Universal Picker (react-native-document-picker)
-            // This handles: .doc, .docx, .pdf, .txt, .xls, .ppt, .zip, .rar, .py, .js, .apk, etc.
             const pickType = Array.isArray(options.allowedMimeTypes) && options.allowedMimeTypes.length > 0
                 ? options.allowedMimeTypes
-                : [DocumentTypes.allFiles];
+                : ['*/*'];
 
-            let picked;
-            try {
-                picked = options.multiple
-                    ? await DocumentPicker.pick({ type: pickType, allowMultiSelection: true, copyTo: 'cachesDirectory' })
-                    : [await DocumentPicker.pickSingle({ type: pickType, copyTo: 'cachesDirectory' })];
-            } catch (err) {
-                if (DocumentPicker.isCancel(err)) return null;
-                throw err;
-            }
+            const res = await DocumentPicker.getDocumentAsync({
+                type: pickType,
+                multiple: Boolean(options.multiple),
+                copyToCacheDirectory: true,
+            });
 
-            if (picked && picked.length > 0) {
-                const raw = picked[0];
-                const asset = {
-                    uri: raw.fileCopyUri || raw.uri,
-                    name: raw.name,
-                    size: raw.size,
-                    mimeType: raw.type,
-                };
+            if (res.canceled || !res.assets || res.assets.length === 0) return null;
+
+            const raw = res.assets[0];
+            const asset = {
+                uri: raw.uri,
+                name: raw.name,
+                size: raw.size,
+                mimeType: raw.mimeType,
+            };
 
                 // Ensure we have a valid name and type
                 let name = asset.name;
@@ -87,15 +85,14 @@ export const pickDocument = async (options = {}) => {
                     if (mimeMap[ext]) type = mimeMap[ext];
                 }
 
-                const fileInfo = {
-                    uri: asset.uri,
-                    name: name,
-                    size: asset.size,
-                    type: type || 'application/octet-stream' // Safe default
-                };
-                console.log('Picked file info:', fileInfo);
-                return fileInfo;
-            }
+            const fileInfo = {
+                uri: asset.uri,
+                name: name,
+                size: asset.size,
+                type: type || 'application/octet-stream'
+            };
+            console.log('Picked file info:', fileInfo);
+            return fileInfo;
         }
         return null;
     } catch (error) {

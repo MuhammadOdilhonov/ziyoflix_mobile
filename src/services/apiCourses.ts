@@ -7,7 +7,7 @@ export const getCourseCategories = async () => {
     const { data } = await apiService.get(`/coursecategories`)
     return Array.isArray(data) ? data : []
   } catch (err) {
-    console.error("getCourseCategories error", err)
+    console.warn("getCourseCategories error", err)
     return []
   }
 }
@@ -19,7 +19,7 @@ export const getCoursesByCategory = async ({ categorySlug, next } = {}) => {
     const { data } = await apiService.get(url)
     return data || { count: 0, next: null, previous: null, results: [] }
   } catch (err) {
-    console.error("getCoursesByCategory error", err)
+    console.warn("getCoursesByCategory error", err)
     return { count: 0, next: null, previous: null, results: [] }
   }
 }
@@ -30,7 +30,7 @@ export const getCourseDetail = async (courseSlug) => {
     const { data } = await apiService.get(`/courses/${encodeURIComponent(String(courseSlug))}`)
     return data || null
   } catch (err) {
-    console.error("getCourseDetail error", err)
+    console.warn("getCourseDetail error", err)
     return null
   }
 }
@@ -41,7 +41,7 @@ export const getCourseTypes = async (courseSlug) => {
     const { data } = await apiService.get(`/get-course-type/${encodeURIComponent(String(courseSlug))}/`)
     return data || { count: 0, next: null, previous: null, results: [] }
   } catch (err) {
-    console.error("getCourseTypes error", err)
+    console.warn("getCourseTypes error", err)
     return { count: 0, next: null, previous: null, results: [] }
   }
 }
@@ -53,7 +53,7 @@ export const getCourseVideos = async ({ courseSlug, courseTypeSlug, next } = {})
     const { data } = await apiService.get(url)
     return data || { count: 0, next: null, previous: null, results: [] }
   } catch (err) {
-    console.error("getCourseVideos error", err)
+    console.warn("getCourseVideos error", err)
     return { count: 0, next: null, previous: null, results: [] }
   }
 }

@@ -6,7 +6,7 @@ export const getHomepageCourses = async () => {
         const response = await GET('/homepage/courses/');
         return response;
     } catch (error) {
-        console.error('Error fetching homepage courses:', error);
+        console.warn('Error fetching homepage courses:', error);
         throw error;
     }
 };

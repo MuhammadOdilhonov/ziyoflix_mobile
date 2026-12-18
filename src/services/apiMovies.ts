@@ -38,7 +38,7 @@ const getCachedData = async (key) => {
             }
         }
     } catch (error) {
-        console.error(`Error getting cached data for ${key}:`, error);
+        console.warn(`Error getting cached data for ${key}:`, error);
     }
     return null;
 };
@@ -54,7 +54,7 @@ const setCachedData = async (key, data, duration) => {
         await AsyncStorage.setItem(key, JSON.stringify(cacheObject));
         console.log(`Data cached for ${key}`);
     } catch (error) {
-        console.error(`Error caching data for ${key}:`, error);
+        console.warn(`Error caching data for ${key}:`, error);
     }
 };
 
@@ -86,7 +86,7 @@ export const getCategories = async () => {
         
         return { success: false, error: 'No data received' };
     } catch (error) {
-        console.error('Error fetching categories:', error);
+        console.warn('Error fetching categories:', error);
         
         // Try to return cached data as fallback
         try {
@@ -97,7 +97,7 @@ export const getCategories = async () => {
                 return { success: true, data: parsedData.data, fromCache: true };
             }
         } catch (cacheError) {
-            console.error('Error getting fallback cache:', cacheError);
+            console.warn('Error getting fallback cache:', cacheError);
         }
         
         return {
@@ -142,7 +142,7 @@ export const getCategoryDetail = async (slug) => {
         
         return { success: false, error: 'No data received' };
     } catch (error) {
-        console.error(`Error fetching category detail for ${slug}:`, error);
+        console.warn(`Error fetching category detail for ${slug}:`, error);
         
         // Try to return cached data as fallback
         try {
@@ -154,7 +154,7 @@ export const getCategoryDetail = async (slug) => {
                 return { success: true, data: parsedData.data, fromCache: true };
             }
         } catch (cacheError) {
-            console.error('Error getting fallback cache:', cacheError);
+            console.warn('Error getting fallback cache:', cacheError);
         }
         
         return {
@@ -206,7 +206,7 @@ export const getMoviesByCategory = async (slug, page = 1, pageSize = 20) => {
         
         return { success: false, error: 'No data received' };
     } catch (error) {
-        console.error(`Error fetching movies for category ${slug}:`, error);
+        console.warn(`Error fetching movies for category ${slug}:`, error);
         
         // Try to return cached data as fallback
         try {
@@ -218,7 +218,7 @@ export const getMoviesByCategory = async (slug, page = 1, pageSize = 20) => {
                 return { success: true, data: parsedData.data, fromCache: true };
             }
         } catch (cacheError) {
-            console.error('Error getting fallback cache:', cacheError);
+            console.warn('Error getting fallback cache:', cacheError);
         }
         
         return {
@@ -246,7 +246,7 @@ export const clearMoviesCache = async () => {
             console.log('Movies cache cleared');
         }
     } catch (error) {
-        console.error('Error clearing movies cache:', error);
+        console.warn('Error clearing movies cache:', error);
     }
 };
 
@@ -285,7 +285,7 @@ export const getMovieDetail = async (slug) => {
         
         return { success: false, error: 'No data received' };
     } catch (error) {
-        console.error(`Error fetching movie detail for ${slug}:`, error);
+        console.warn(`Error fetching movie detail for ${slug}:`, error);
         
         // Try to return cached data as fallback
         try {
@@ -297,7 +297,7 @@ export const getMovieDetail = async (slug) => {
                 return { success: true, data: parsedData.data, fromCache: true };
             }
         } catch (cacheError) {
-            console.error('Error getting fallback cache:', cacheError);
+            console.warn('Error getting fallback cache:', cacheError);
         }
         
         return {
@@ -336,7 +336,7 @@ export const getMoviesByCategoryInfinite = async (slug, page = 1, existingMovies
         
         return result;
     } catch (error) {
-        console.error('Error in infinite scroll movies:', error);
+        console.warn('Error in infinite scroll movies:', error);
         return {
             success: false,
             error: error.message || 'Failed to fetch movies'

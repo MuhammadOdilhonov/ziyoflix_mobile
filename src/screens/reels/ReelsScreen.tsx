@@ -9,23 +9,24 @@ import {
   TouchableOpacity,
   Image,
   StatusBar,
-  SafeAreaView,
   ActivityIndicator,
   Alert,
   Animated,
   useWindowDimensions,
   Pressable,
   Linking,
+  Modal,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import Video from 'react-native-video';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Video from '../../components/video/CompatVideo';
 import { useTheme } from '../../context/ThemeContext';
 import { getRandomFeed, buildHlsUrl, toggleLikeReel, toggleSaveReel } from '../../services/apiReels';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import CommentsScreen from './CommentsScreen';
 import { checkLogin, checkLoginAlert } from '../../utils/authUtils';
+import { recordWatchedSeconds } from '../../utils/dailyProgress';
 
 // --- ReelItem Component ---
 const ReelItem = React.memo(({
@@ -53,8 +54,10 @@ const ReelItem = React.memo(({
   onVideoLoad
 }) => {
   const navigation = useNavigation();
-  const [videoResizeMode, setVideoResizeMode] = useState('contain');
+  const [videoResizeMode, setVideoResizeMode] = useState('cover');
   const [durationSec, setDurationSec] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoError, setVideoError] = useState(false);
   const [showAdButton, setShowAdButton] = useState(false);
   const adAnim = useRef(new Animated.Value(0)).current;
 
@@ -70,9 +73,9 @@ const ReelItem = React.memo(({
   const userAvatar = item.user?.avatar || channelInfo?.avatar || 'https://via.placeholder.com/32';
   const userName = item.user?.username || channelInfo?.name || 'Unknown';
   const userHandle = item.user?.username || channelInfo?.slug || 'unknown';
-  const videoUrl = item.hls_url || '';
+  const videoUrl = buildHlsUrl(item.hls_url || '');
+  const posterUrl = buildHlsUrl(item.poster || '');
   const videoRef = useRef(null);
-  const playbackTimeoutRef = useRef(null);
   const isActive = index === currentIndex;
 
   // Active reel only plays when it is the current item and global playback is on
@@ -129,8 +132,11 @@ const ReelItem = React.memo(({
       case 'channel':
         navigation.navigate('ChannelProfile', { channelSlug: slug });
         break;
+      case 'podcast':
+        navigation.navigate('PodcastDetail', { slug });
+        break;
       case 'movie':
-        navigation.navigate('MovieDetails', { movieSlug: slug });
+        navigation.navigate('MainTabs', { screen: 'Podcasts' });
         break;
       case 'course_video':
         navigation.navigate('CourseDetail', { courseSlug: slug });
@@ -148,7 +154,8 @@ const ReelItem = React.memo(({
     switch (item.reel_type) {
       case 'course': return "Kursni ko'rish";
       case 'channel': return "Kanalga o'tish";
-      case 'movie': return "Kinoni ko'rish";
+      case 'podcast': return "Podkastni ko'rish";
+      case 'movie': return "Podkastga o'tish";
       case 'course_video': return "Darsni ko'rish";
       default: return "Batafsil";
     }
@@ -168,29 +175,22 @@ const ReelItem = React.memo(({
 
   return (
     <View style={styles.reelContainer}>
+      {!!posterUrl && !videoReady && (
+        <Image source={{ uri: posterUrl }} style={styles.posterBg} resizeMode="cover" />
+      )}
       <Video
         ref={videoRef}
-        source={{
-          uri: videoUrl,
-          headers: {
-            'Referer': 'https://ziyo-flix-service.uz/',
-            'Origin': 'https://ziyo-flix-service.uz',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-          }
-        }}
+        source={videoUrl}
         onLoad={(data) => {
           setDurationSec(data.duration || 0);
-          if (data.naturalSize) {
-            const { width: vW, height: vH } = data.naturalSize;
-            if (vH > vW) {
-              setVideoResizeMode('cover');
-            } else {
-              setVideoResizeMode('contain');
-            }
-          }
+          setVideoReady(true);
+          setVideoError(false);
+        }}
+        onReadyForDisplay={() => {
+          setVideoReady(true);
+          setVideoError(false);
         }}
         onProgress={onPlaybackStatusUpdate}
-        progressUpdateInterval={500}
         style={styles.backgroundVideo}
         resizeMode={videoResizeMode}
         paused={!shouldPlayThis}
@@ -198,9 +198,21 @@ const ReelItem = React.memo(({
         muted={isMuted}
         controls={false}
         onError={(error) => {
-          console.warn('Video error:', videoUrl);
+          console.warn('Reels video error:', videoUrl, error);
+          setVideoError(true);
         }}
       />
+      {isActive && !videoReady && !videoError && (
+        <View style={styles.bufferingCenter} pointerEvents="none">
+          <ActivityIndicator size="large" color="#10b981" />
+        </View>
+      )}
+      {videoError && (
+        <View style={styles.bufferingCenter} pointerEvents="none">
+          <Ionicons name="videocam-off-outline" size={44} color="#cbd5e1" />
+          <Text style={{ color: '#cbd5e1', marginTop: 8, fontSize: 13 }}>Video yuklanmadi</Text>
+        </View>
+      )}
 
       {/* Like Animation */}
       {showLikeAnimation[item.id] && (
@@ -400,9 +412,10 @@ function ReelsScreen({ route }) {
 
   const { reelId, channelReels, startIndex, fromChannel, channelInfo } = route?.params || {};
 
-  const [layoutHeight, setLayoutHeight] = useState(0);
-  const [layoutWidth, setLayoutWidth] = useState(0);
-  const [listReady, setListReady] = useState(false);
+  const win = useWindowDimensions();
+  const [layoutHeight, setLayoutHeight] = useState(win.height);
+  const [layoutWidth, setLayoutWidth] = useState(win.width);
+  const [listReady, setListReady] = useState(true);
 
   const onLayout = useCallback((event) => {
     const { height, width } = event.nativeEvent.layout;
@@ -483,6 +496,14 @@ function ReelsScreen({ route }) {
   );
 
   useEffect(() => {
+    if (!isPlayingGlobal) return;
+    const timer = setInterval(() => {
+      recordWatchedSeconds(10).catch(() => {});
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [isPlayingGlobal]);
+
+  useEffect(() => {
     const unsubscribe = navigation.addListener('blur', () => {
       setIsPlayingGlobal(false);
     });
@@ -505,16 +526,17 @@ function ReelsScreen({ route }) {
         useCache: !isRefresh && !isLoadMore
       });
 
+      const list = Array.isArray(response?.results) ? response.results : [];
       if (isLoadMore) {
-        setReels(prev => [...prev, ...response.results]);
+        setReels(prev => [...prev, ...list]);
       } else {
-        setReels(response.results);
-        setSeed(response.seed);
+        setReels(list);
+        setSeed(response?.seed ?? null);
       }
 
-      setNextUrl(response.next);
+      setNextUrl(response?.next ?? null);
     } catch (error) {
-      console.error('Load reels error:', error);
+      console.warn('Load reels error:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -570,7 +592,7 @@ function ReelsScreen({ route }) {
         )
       );
     } catch (error) {
-      console.error('Like error:', error);
+      console.warn('Like error:', error);
     }
   };
 
@@ -587,7 +609,7 @@ function ReelsScreen({ route }) {
         )
       );
     } catch (error) {
-      console.error('Save error:', error);
+      console.warn('Save error:', error);
     }
   };
 
@@ -725,7 +747,7 @@ function ReelsScreen({ route }) {
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: '#000' }]}>
+    <SafeAreaView edges={fromChannel ? ['top', 'bottom'] : ['left', 'right']} style={[styles.container, { backgroundColor: '#000' }]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
 
       {fromChannel && (
@@ -795,8 +817,8 @@ function ReelsScreen({ route }) {
               offset: layoutHeight * index,
               index,
             })}
-            removeClippedSubviews={true}
-            maxToRenderPerBatch={1}
+            removeClippedSubviews={false}
+            maxToRenderPerBatch={2}
             windowSize={3}
             initialNumToRender={1}
             updateCellsBatchingPeriod={50}
@@ -815,8 +837,14 @@ function ReelsScreen({ route }) {
         )}
       </View>
 
-      {showComments && (
-        <>
+      <Modal
+        visible={showComments}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={closeComments}
+      >
+        <View style={styles.modalOverlayRoot}>
           <TouchableOpacity
             style={styles.backdrop}
             activeOpacity={1}
@@ -844,8 +872,8 @@ function ReelsScreen({ route }) {
               isModal={true}
             />
           </Animated.View>
-        </>
-      )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -900,8 +928,28 @@ const createStyles = (width, height) => StyleSheet.create({
     position: 'relative',
   },
   backgroundVideo: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#000',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  posterBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  bufferingCenter: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 2,
   },
   skeletonVideo: {
     flex: 1,
@@ -993,7 +1041,7 @@ const createStyles = (width, height) => StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 16,
     alignItems: 'flex-end',
-    paddingBottom: 12, // Lowered text as requested
+    paddingBottom: 96,
     paddingTop: 20,
     zIndex: 10,
   },
@@ -1115,25 +1163,20 @@ const createStyles = (width, height) => StyleSheet.create({
     opacity: 0.8,
     textDecorationLine: 'underline',
   },
+  modalOverlayRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
   backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    zIndex: 999,
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
   commentsModal: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: height * 0.8,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    width: '100%',
+    height: height * 0.82,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     borderTopWidth: 1,
-    zIndex: 1000,
     overflow: 'hidden',
   },
 });

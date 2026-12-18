@@ -1,106 +1,127 @@
-import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Dimensions, Text } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, StyleSheet, useWindowDimensions, Text } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withRepeat,
   withTiming,
+  withDelay,
   Easing,
-  withSequence,
+  interpolate,
+  Extrapolation,
 } from 'react-native-reanimated';
-import DeviceInfo from 'react-native-device-info';
+import * as Device from 'expo-device';
 import { useTheme } from '../../context/ThemeContext';
 
-const { width, height } = Dimensions.get('window');
-const NUM_SNOWFLAKES = 30;
+const NUM_SNOWFLAKES = 16;
+const FLAKES = ['❄', '❅', '❆', '✻', '✧', '•'];
 
-const FLAKES = ['❄', '❅', '❆', '✻', '✼', '❇', '❈', '❉', '❊', '*', '•', '·', '｡', '✧', '⋆'];
+interface FlakeConfig {
+  startXRatio: number;
+  drift: number;
+  size: number;
+  duration: number;
+  delay: number;
+  opacity: number;
+  char: string;
+}
 
-const Snowflake = () => {
+const Snowflake = ({ config, width, height }: { config: FlakeConfig; width: number; height: number }) => {
   const { isDarkMode } = useTheme();
+  const startY = -40;
+  const endY = height + 80;
 
-  const startX = Math.random() * width;
-  const size = Math.random() * 15 + 8;
-  const duration = Math.random() * 5000 + 8000;
-  const initialOpacity = Math.random() * 0.6 + 0.3;
-  const char = FLAKES[Math.floor(Math.random() * FLAKES.length)];
-  const initialY = Math.random() * height;
-
-  const translateY = useSharedValue(initialY);
-  const translateX = useSharedValue(startX);
+  const translateY = useSharedValue(startY);
+  const translateX = useSharedValue(config.startXRatio * width);
   const rotate = useSharedValue(0);
 
-  const snowColor = isDarkMode ? '#ffffff' : '#3b82f6';
+  const snowColor = isDarkMode ? '#e2e8f0' : '#38bdf8';
 
   useEffect(() => {
-    const distanceToBottom = height + 50 - initialY;
-    const timeToBottom = (distanceToBottom / (height + 70)) * duration;
-
-    translateY.value = withRepeat(
-      withSequence(
-        withTiming(height + 50, { duration: timeToBottom, easing: Easing.linear }),
-        withTiming(-50, { duration: 0 }),
+    translateY.value = startY;
+    translateY.value = withDelay(
+      config.delay,
+      withRepeat(
+        withTiming(endY, { duration: config.duration, easing: Easing.linear }),
+        -1,
+        false,
       ),
-      -1,
     );
 
-    translateX.value = withRepeat(
-      withTiming(startX + (Math.random() * 60 - 30), {
-        duration: duration / 2,
-        easing: Easing.sin,
-      }),
-      -1,
-      true,
+    translateX.value = withDelay(
+      config.delay,
+      withRepeat(
+        withTiming(config.startXRatio * width + config.drift, {
+          duration: config.duration / 2,
+          easing: Easing.inOut(Easing.sin),
+        }),
+        -1,
+        true,
+      ),
     );
 
     rotate.value = withRepeat(
-      withTiming(360, { duration: duration * 2, easing: Easing.linear }),
+      withTiming(360, { duration: config.duration * 1.6, easing: Easing.linear }),
       -1,
+      false,
     );
-  }, []);
+  }, [config, endY, rotate, startY, translateX, translateY, width]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: translateY.value },
-      { translateX: translateX.value },
-      { rotate: `${rotate.value}deg` },
-    ],
-    opacity: initialOpacity,
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const fadeOpacity = interpolate(
+      translateY.value,
+      [-40, 20, height * 0.72, height - 20],
+      [0, config.opacity, config.opacity * 0.75, 0],
+      Extrapolation.CLAMP,
+    );
+
+    return {
+      transform: [
+        { translateY: translateY.value },
+        { translateX: translateX.value },
+        { rotate: `${rotate.value}deg` },
+      ],
+      opacity: fadeOpacity,
+    };
+  });
 
   return (
     <Animated.View style={[styles.snowflake, animatedStyle]} pointerEvents="none">
-      <Text style={{ color: snowColor, fontSize: size }}>{char}</Text>
+      <Text style={{ color: snowColor, fontSize: config.size }}>{config.char}</Text>
     </Animated.View>
   );
 };
 
 export default function Snow() {
+  const { width, height } = useWindowDimensions();
   const [shouldShow, setShouldShow] = useState(false);
 
-  useEffect(() => {
-    async function checkRequirements() {
-      try {
-        const ramGB = ((await DeviceInfo.getTotalMemory()) || 0) / 1024 ** 3;
-        const storageGB = ((await DeviceInfo.getTotalDiskCapacity()) || 0) / 1024 ** 3;
+  const flakes = useMemo<FlakeConfig[]>(
+    () =>
+      Array.from({ length: NUM_SNOWFLAKES }).map((_, i) => ({
+        startXRatio: Math.random() * 0.94 + 0.03,
+        drift: Math.random() * 36 - 18,
+        size: Math.random() * 6 + 7,
+        duration: Math.random() * 4500 + 8500,
+        delay: i * 550,
+        opacity: Math.random() * 0.35 + 0.2,
+        char: FLAKES[i % FLAKES.length],
+      })),
+    [],
+  );
 
-        const allowRAM = ramGB >= 3.5;
-        const allowStorage = storageGB >= 50;
-        setShouldShow(allowRAM && allowStorage);
-      } catch (e) {
-        console.log('Hardware check failed', e);
-        setShouldShow(false);
-      }
-    }
-    checkRequirements();
+  useEffect(() => {
+    const ramGB = (Device.totalMemory || 0) / 1024 ** 3;
+    const allowRAM = ramGB === 0 || ramGB >= 3.5;
+    setShouldShow(allowRAM);
   }, []);
 
-  if (!shouldShow) return null;
+  if (!shouldShow || width === 0 || height === 0) return null;
 
   return (
     <View style={styles.container} pointerEvents="none">
-      {Array.from({ length: NUM_SNOWFLAKES }).map((_, i) => (
-        <Snowflake key={i} />
+      {flakes.map((config, i) => (
+        <Snowflake key={i} config={config} width={width} height={height} />
       ))}
     </View>
   );
@@ -108,13 +129,18 @@ export default function Snow() {
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 9999,
-    elevation: 9999,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
+    zIndex: 999,
+    elevation: 0,
   },
   snowflake: {
     position: 'absolute',
-    top: -50,
+    top: 0,
     left: 0,
     backgroundColor: 'transparent',
   },

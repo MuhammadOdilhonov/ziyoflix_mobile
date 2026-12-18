@@ -64,7 +64,7 @@ export const fetchComments = async (reelId, nextUrl = null, useCache = true) => 
         
         return processedData
     } catch (error) {
-        console.error("fetchComments error:", error)
+        console.warn("fetchComments error:", error)
         
         // Agar API ishlamasa, cache'dan ma'lumot qaytarish
         if (useCache && !nextUrl) {
@@ -112,7 +112,7 @@ export const postComment = async (reelId, body) => {
         
         return normalizeComment(data)
     } catch (error) {
-        console.error("postComment error:", error)
+        console.warn("postComment error:", error)
         throw error
     }
 }

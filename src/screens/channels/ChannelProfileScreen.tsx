@@ -7,25 +7,27 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
-  SafeAreaView,
   Dimensions,
   FlatList,
   ActivityIndicator,
   Linking,
   Share
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Feather from 'react-native-vector-icons/Feather';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import Feather from '@expo/vector-icons/Feather';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
 import { getChannelAbout, getChannelCourses, getChannelReels, subscribeChannel, unsubscribeChannel, getSubscriptionStatus } from '../../services/apiChannels';
+import { getPodcasts, resolvePodcastMedia } from '../../services/apiPodcasts';
 import { checkLogin } from '../../utils/authUtils';
 
 const { width } = Dimensions.get('window');
 
 export default function ChannelProfileScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route = useRoute();
   const params = route.params || {};
@@ -42,9 +44,11 @@ export default function ChannelProfileScreen() {
   const [channelAbout, setChannelAbout] = useState(null);
   const [channelCourses, setChannelCourses] = useState([]);
   const [channelReels, setChannelReels] = useState([]);
+  const [channelPodcasts, setChannelPodcasts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [coursesLoading, setCoursesLoading] = useState(false);
   const [reelsLoading, setReelsLoading] = useState(false);
+  const [podcastsLoading, setPodcastsLoading] = useState(false);
 
   // Load channel data on mount
   useEffect(() => {
@@ -84,7 +88,7 @@ export default function ChannelProfileScreen() {
         setIsSubscribed(aboutData.is_subscripted);
       }
     } catch (error) {
-      console.error('Error loading channel about:', error);
+      console.warn('Error loading channel about:', error);
     } finally {
       setLoading(false);
     }
@@ -97,7 +101,7 @@ export default function ChannelProfileScreen() {
       const coursesData = await getChannelCourses(channel.slug);
       setChannelCourses(coursesData.results || []);
     } catch (error) {
-      console.error('Error loading channel courses:', error);
+      console.warn('Error loading channel courses:', error);
     } finally {
       setCoursesLoading(false);
     }
@@ -110,7 +114,7 @@ export default function ChannelProfileScreen() {
       const reelsData = await getChannelReels(channel.slug);
       setChannelReels(reelsData.results || []);
     } catch (error) {
-      console.error('Error loading channel reels:', error);
+      console.warn('Error loading channel reels:', error);
     } finally {
       setReelsLoading(false);
     }
@@ -131,7 +135,7 @@ export default function ChannelProfileScreen() {
         setIsSubscribed(true);
       }
     } catch (error) {
-      console.error('Subscription action failed:', error);
+      console.warn('Subscription action failed:', error);
       alert('Amaliyot bajarilmadi. Qaytadan urinib ko\'ring.');
     } finally {
       setSubscribing(false);
@@ -155,10 +159,25 @@ export default function ChannelProfileScreen() {
     }
   };
 
+  const loadChannelPodcasts = async () => {
+    if (!channel?.slug || podcastsLoading) return;
+    try {
+      setPodcastsLoading(true);
+      const list = await getPodcasts({ channel: channel.slug });
+      setChannelPodcasts(list || []);
+    } catch {
+      setChannelPodcasts([]);
+    } finally {
+      setPodcastsLoading(false);
+    }
+  };
+
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     if (tab === 'reels' && channelReels.length === 0) {
       loadChannelReels();
+    } else if (tab === 'podcasts' && channelPodcasts.length === 0) {
+      loadChannelPodcasts();
     }
   };
 
@@ -347,6 +366,59 @@ export default function ChannelProfileScreen() {
     </View>
   );
 
+  const renderPodcastsTab = () => (
+    <View style={styles.tabContent}>
+      <Text style={[styles.tabTitle, { color: theme.text }]}>
+        Podkastlar ({channelPodcasts.length})
+      </Text>
+      {podcastsLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Yuklanmoqda...</Text>
+        </View>
+      ) : channelPodcasts.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Feather name="video" size={48} color={theme.placeholderText} />
+          <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
+            Hozircha podkastlar yo'q
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.videoGrid}>
+          {channelPodcasts.map((pod) => (
+            <TouchableOpacity
+              key={pod.id}
+              style={[styles.videoCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+              onPress={() => navigation.navigate('PodcastDetail', { slug: pod.slug, podcast: pod })}
+              activeOpacity={0.85}
+            >
+              <View style={styles.videoImageContainer}>
+                {pod.cover ? (
+                  <Image source={{ uri: resolvePodcastMedia(pod.cover) }} style={styles.videoThumb} />
+                ) : (
+                  <LinearGradient
+                    colors={['#10b981', '#0f766e']}
+                    style={[styles.videoThumb, { alignItems: 'center', justifyContent: 'center' }]}
+                  >
+                    <Feather name="video" size={36} color="#fff" />
+                  </LinearGradient>
+                )}
+              </View>
+              <View style={styles.videoInfo}>
+                <Text style={[styles.videoTitle, { color: theme.text }]} numberOfLines={2}>
+                  {pod.title}
+                </Text>
+                <Text style={[styles.videoMeta, { color: theme.secondaryText }]} numberOfLines={2}>
+                  Video podkast • {pod.type === 'series' ? `${pod.episodes?.length || 0} qism` : 'Yakka'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
   const renderAboutTab = () => {
     const aboutData = channelAbout || channel;
 
@@ -483,18 +555,18 @@ export default function ChannelProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header with back button */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={[styles.backBtn, { backgroundColor: 'rgba(0,0,0,0.5)' }]}
-            onPress={() => navigation.goBack()}
-          >
-            <Feather name="arrow-left" size={22} color="#fff" />
-          </TouchableOpacity>
-        </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
+      {/* Floating back button above banner cleanly respecting status bar */}
+      <View style={[styles.header, { top: Math.max(insets.top, 12) + 8 }]}>
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: 'rgba(2, 6, 23, 0.65)' }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Feather name="arrow-left" size={22} color="#fff" />
+        </TouchableOpacity>
+      </View>
 
+      <ScrollView showsVerticalScrollIndicator={false}>
         {/* Banner */}
         <View style={styles.bannerContainer}>
           <Image
@@ -591,14 +663,24 @@ export default function ChannelProfileScreen() {
         </View>
 
         {/* Tabs */}
-        <View style={styles.tabsContainer}>
+        <View style={[styles.tabsContainer, { borderBottomColor: theme.border }]}>
           <TouchableOpacity
             style={[styles.tab, activeTab === 'videos' && { borderBottomColor: '#22c55e' }]}
             onPress={() => handleTabChange('videos')}
           >
-            <Feather name="video" size={18} color={activeTab === 'videos' ? '#22c55e' : theme.secondaryText} />
+            <Feather name="video" size={16} color={activeTab === 'videos' ? '#22c55e' : theme.secondaryText} />
             <Text style={[styles.tabText, { color: activeTab === 'videos' ? '#22c55e' : theme.secondaryText }]}>
-              Video darsliklari
+              Darslar
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'podcasts' && { borderBottomColor: '#22c55e' }]}
+            onPress={() => handleTabChange('podcasts')}
+          >
+            <Feather name="video" size={16} color={activeTab === 'podcasts' ? '#22c55e' : theme.secondaryText} />
+            <Text style={[styles.tabText, { color: activeTab === 'podcasts' ? '#22c55e' : theme.secondaryText }]}>
+              Podkast
             </Text>
           </TouchableOpacity>
 
@@ -606,7 +688,7 @@ export default function ChannelProfileScreen() {
             style={[styles.tab, activeTab === 'reels' && { borderBottomColor: '#22c55e' }]}
             onPress={() => handleTabChange('reels')}
           >
-            <Feather name="film" size={18} color={activeTab === 'reels' ? '#22c55e' : theme.secondaryText} />
+            <Feather name="film" size={16} color={activeTab === 'reels' ? '#22c55e' : theme.secondaryText} />
             <Text style={[styles.tabText, { color: activeTab === 'reels' ? '#22c55e' : theme.secondaryText }]}>
               Reels
             </Text>
@@ -616,7 +698,7 @@ export default function ChannelProfileScreen() {
             style={[styles.tab, activeTab === 'about' && { borderBottomColor: '#22c55e' }]}
             onPress={() => setActiveTab('about')}
           >
-            <Feather name="info" size={18} color={activeTab === 'about' ? '#22c55e' : theme.secondaryText} />
+            <Feather name="info" size={16} color={activeTab === 'about' ? '#22c55e' : theme.secondaryText} />
             <Text style={[styles.tabText, { color: activeTab === 'about' ? '#22c55e' : theme.secondaryText }]}>
               Haqida
             </Text>
@@ -625,6 +707,7 @@ export default function ChannelProfileScreen() {
 
         {/* Tab Content */}
         {activeTab === 'videos' && renderVideosTab()}
+        {activeTab === 'podcasts' && renderPodcastsTab()}
         {activeTab === 'reels' && renderReelsTab()}
         {activeTab === 'about' && renderAboutTab()}
       </ScrollView>
@@ -662,7 +745,7 @@ const styles = StyleSheet.create({
   },
   bannerContainer: {
     width: '100%',
-    height: 200,
+    height: 138,
     position: 'relative',
   },
   banner: {
@@ -678,28 +761,28 @@ const styles = StyleSheet.create({
   },
   avatarContainer: {
     alignItems: 'center',
-    marginTop: -50,
-    marginBottom: 16,
+    marginTop: -36,
+    marginBottom: 8,
   },
   avatarWrapper: {
     position: 'relative',
-    padding: 4,
-    borderRadius: 60,
+    padding: 3,
+    borderRadius: 42,
     backgroundColor: '#0b1220',
   },
   avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 4,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 3,
     borderColor: '#22c55e',
   },
   verifiedBadge: {
     position: 'absolute',
-    bottom: 4,
-    right: 4,
-    width: 32,
-    height: 32,
+    bottom: 0,
+    right: 0,
+    width: 24,
+    height: 24,
     borderRadius: 16,
     backgroundColor: '#22c55e',
     justifyContent: 'center',
@@ -711,73 +794,74 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   channelName: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '900',
     textAlign: 'center',
-    marginBottom: 4,
+    marginBottom: 2,
     color: '#22c55e',
   },
   channelSlug: {
-    fontSize: 14,
+    fontSize: 13,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 8,
     color: '#94a3b8',
   },
   statsGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 16,
+    gap: 6,
+    marginBottom: 10,
   },
   statBox: {
     flex: 1,
     backgroundColor: '#111827',
     borderWidth: 1,
     borderColor: '#1f2937',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
     alignItems: 'center',
   },
   statValue: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '900',
     color: '#e5e7eb',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#94a3b8',
     fontWeight: '600',
   },
   description: {
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 12.5,
+    lineHeight: 18,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 10,
     color: '#94a3b8',
   },
   actionButtons: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 24,
+    marginBottom: 12,
   },
   subscribeBtn: {
     flex: 1,
     backgroundColor: '#22c55e',
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingVertical: 11,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
   subscribeBtnText: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
   },
   iconActionBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 11,
     backgroundColor: '#111827',
     borderWidth: 1,
     borderColor: '#1f2937',
@@ -788,7 +872,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderBottomWidth: 1,
     borderBottomColor: '#1f2937',
-    marginBottom: 16,
+    marginBottom: 10,
   },
   tab: {
     flex: 1,
@@ -961,12 +1045,12 @@ const styles = StyleSheet.create({
   reelsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: 6,
   },
   reelCard: {
-    width: (width - 40) / 3,
-    height: 180,
-    borderRadius: 8,
+    width: Math.floor((width - 48) / 3),
+    aspectRatio: 9 / 15,
+    borderRadius: 10,
     overflow: 'hidden',
     position: 'relative',
     marginBottom: 4,

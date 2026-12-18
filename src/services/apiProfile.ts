@@ -15,7 +15,7 @@ export const getSavedReels = async () => {
         // Expected: { saved_reels: [...] }
         return data
     } catch (error) {
-        console.error("getSavedReels error:", error)
+        console.warn("getSavedReels error:", error)
         throw error
     }
 }
@@ -33,7 +33,7 @@ export const getLikesAndComments = async () => {
         // Expected: { likes: [...], comments: [...] }
         return data
     } catch (error) {
-        console.error("getLikesAndComments error:", error)
+        console.warn("getLikesAndComments error:", error)
         throw error
     }
 }
@@ -45,7 +45,7 @@ export const getReelById = async (reelId) => {
         // Expected: { id, title, caption, hls_playlist_url, ... }
         return data
     } catch (error) {
-        console.error("getReelById error:", error)
+        console.warn("getReelById error:", error)
         throw error
     }
 }
@@ -63,7 +63,7 @@ export const getSubmittedAssignments = async () => {
         // Expected: { submissions: [...] }
         return data
     } catch (error) {
-        console.error("getSubmittedAssignments error:", error)
+        console.warn("getSubmittedAssignments error:", error)
         throw error
     }
 }
@@ -81,7 +81,7 @@ export const getTestResults = async () => {
         // Expected: { results: [...] }
         return data
     } catch (error) {
-        console.error("getTestResults error:", error)
+        console.warn("getTestResults error:", error)
         throw error
     }
 }
@@ -99,7 +99,7 @@ export const getWalletBalance = async () => {
         // Expected: { balance, calculated_balance, currency, debug }
         return data
     } catch (error) {
-        console.error("getWalletBalance error:", error)
+        console.warn("getWalletBalance error:", error)
         throw error
     }
 }
@@ -117,7 +117,7 @@ export const getWalletTransactions = async (limit = 10, offset = 0) => {
         // Expected: { transactions: [...], count }
         return data
     } catch (error) {
-        console.error("getWalletTransactions error:", error)
+        console.warn("getWalletTransactions error:", error)
         throw error
     }
 }
@@ -134,7 +134,7 @@ export const getSubmissionDetail = async (submissionId) => {
         const { data } = await apiService.get(`/submitted-assignments/${encodeURIComponent(String(submissionId))}/`)
         return data
     } catch (error) {
-        console.error("getSubmissionDetail error:", error)
+        console.warn("getSubmissionDetail error:", error)
         throw error
     }
 }
@@ -151,7 +151,7 @@ export const getTestResultDetail = async (resultId) => {
         const { data } = await apiService.get(`/test-result/${encodeURIComponent(String(resultId))}/`)
         return data
     } catch (error) {
-        console.error("getTestResultDetail error:", error)
+        console.warn("getTestResultDetail error:", error)
         throw error
     }
 }
@@ -169,7 +169,7 @@ export const getPurchases = async () => {
         // Expected: { courses: [...], course_types: [...] }
         return data
     } catch (error) {
-        console.error("getPurchases error:", error)
+        console.warn("getPurchases error:", error)
         throw error
     }
 }
@@ -187,7 +187,7 @@ export const getUserCertificates = async () => {
         // Expected: { certificates: [...] } yoki to'g'ridan-to'g'ri massiv
         return data
     } catch (error) {
-        console.error("getUserCertificates error:", error)
+        console.warn("getUserCertificates error:", error)
         throw error
     }
 }

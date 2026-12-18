@@ -1,10 +1,21 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, SafeAreaView, TouchableOpacity, ImageBackground, Image, ScrollView, Alert, Modal, Animated, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, Image, ScrollView, Alert, Modal, Animated, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import Feather from 'react-native-vector-icons/Feather';
-import LinearGradient from 'react-native-linear-gradient';
+import Feather from '@expo/vector-icons/Feather';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getCourseDetail, getCourseTypes, getCourseVideos } from '../../services/apiCourses';
+import { BaseUrlReels } from '../../services/apiService';
+import CourseFeedbackSection from '../../components/tutorials/CourseFeedbackSection';
+
+function resolveCourseImg(url) {
+    if (!url) return undefined;
+    const s = String(url);
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    return `${BaseUrlReels}${s.startsWith('/') ? '' : '/'}${s}`;
+}
 import { getCourseProgress, getVideoProgress, updateVideoProgress, saveVideoProgress } from '../../services/apiProgress';
 import { walletPurchaseAPI } from '../../services/apiWalletPurchase';
 import { getTestByVideoId, getTestResultByVideoId } from '../../services/apiTests';
@@ -33,7 +44,16 @@ export default function CourseDetailScreen() {
     const [monthlyAssignments, setMonthlyAssignments] = useState({});
     const [testResultModal, setTestResultModal] = useState({ visible: false, result: null });
     const [assignmentResultModal, setAssignmentResultModal] = useState({ visible: false, video: null });
+    const [courseCommentsOpen, setCourseCommentsOpen] = useState(false);
+    const [courseCommentsCount, setCourseCommentsCount] = useState(0);
+    const [videoCommentsTarget, setVideoCommentsTarget] = useState(null);
     const [scrollY] = useState(new Animated.Value(0));
+
+    useEffect(() => {
+        if (courseData?.comments_count !== undefined) {
+            setCourseCommentsCount(Number(courseData.comments_count) || 0);
+        }
+    }, [courseData?.comments_count]);
 
     useEffect(() => {
         loadInitialData();
@@ -74,7 +94,7 @@ export default function CourseDetailScreen() {
                 await loadMonthlyTestsAndAssignments(firstType.id);
             }
         } catch (error) {
-            console.error('Error loading course data:', error);
+            console.warn('Error loading course data:', error);
         } finally {
             setLoading(false);
         }
@@ -101,7 +121,7 @@ export default function CourseDetailScreen() {
             });
             setVideoProgress(videoProgressObj);
         } catch (error) {
-            console.error('Error loading videos:', error);
+            console.warn('Error loading videos:', error);
         }
     };
 
@@ -115,7 +135,7 @@ export default function CourseDetailScreen() {
             setMonthlyTests(prev => ({ ...prev, [courseTypeId]: test }));
             setMonthlyAssignments(prev => ({ ...prev, [courseTypeId]: assignment }));
         } catch (error) {
-            console.error('Error loading monthly tests/assignments:', error);
+            console.warn('Error loading monthly tests/assignments:', error);
         }
     };
 
@@ -162,7 +182,7 @@ export default function CourseDetailScreen() {
 
             await refreshVideos();
         } catch (error) {
-            console.error('Error updating video progress:', error);
+            console.warn('Error updating video progress:', error);
         }
     };
 
@@ -197,7 +217,7 @@ export default function CourseDetailScreen() {
         try {
             await loadVideosForType(activeType);
         } catch (error) {
-            console.error('Error refreshing videos:', error);
+            console.warn('Error refreshing videos:', error);
         }
     };
 
@@ -223,7 +243,7 @@ export default function CourseDetailScreen() {
             const balanceData = await walletPurchaseAPI.getBalance();
             setWalletBalance(balanceData.balance || 0);
         } catch (error) {
-            console.error('Error refreshing balance before purchase:', error);
+            console.warn('Error refreshing balance before purchase:', error);
         }
         setPurchaseModal({ visible: true, type, item });
     };
@@ -268,7 +288,7 @@ export default function CourseDetailScreen() {
                 [{ text: 'OK' }]
             );
         } catch (error) {
-            console.error('Purchase error:', error);
+            console.warn('Purchase error:', error);
             hidePurchaseModal();
 
             if (error.response?.status === 400) {
@@ -280,9 +300,7 @@ export default function CourseDetailScreen() {
                         { text: 'Yopish', style: 'cancel' },
                         {
                             text: 'Balansni to\'ldirish',
-                            onPress: () => {
-                                Alert.alert('Ma\'lumot', 'Balansni to\'ldirish funksiyasi tez orada qo\'shiladi');
-                            }
+                            onPress: () => navigation.navigate('Wallet'),
                         }
                     ]
                 );
@@ -308,7 +326,7 @@ export default function CourseDetailScreen() {
             navigation.navigate(screenName, params);
             return true;
         } catch (error) {
-            console.error('Auth check error:', error);
+            console.warn('Auth check error:', error);
             return false;
         }
     };
@@ -322,7 +340,7 @@ export default function CourseDetailScreen() {
                 Alert.alert('Ma\'lumot topilmadi', 'Test natijasi topilmadi');
             }
         } catch (error) {
-            console.error('Error fetching test result:', error);
+            console.warn('Error fetching test result:', error);
             Alert.alert('Xato', 'Test natijasini yuklashda xatolik');
         }
     };
@@ -335,23 +353,40 @@ export default function CourseDetailScreen() {
         return (
             <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
                 <View style={styles.loadingContainer}>
-                    <Image source={require('../../../assets/loading.gif')} style={styles.loadingGif} resizeMode="contain" />
+                    <ExpoImage source={require('../../../assets/loading.gif')} style={styles.loadingGif} contentFit="contain" autoplay />
                     <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kurs ma'lumotlari yuklanmoqda...</Text>
                 </View>
             </SafeAreaView>
         );
     }
 
+    const coverImageUri = resolveCourseImg(courseData.cover || courseData.thumbnail);
+
     return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-            {/* Animated Header */}
-            <Animated.View style={[styles.animatedHeader, { opacity: headerOpacity }]}>
-                <TouchableOpacity style={styles.headerBackButton} onPress={() => navigation.goBack()}>
-                    <Feather name="arrow-left" size={24} color="#fff" />
+        <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
+            {/* Clean Top Bar above Banner */}
+            <View style={[styles.fixedTopHeader, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
+                <TouchableOpacity
+                    style={[styles.topIconBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+                    onPress={() => navigation.goBack()}
+                >
+                    <Feather name="arrow-left" size={20} color={theme.text} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle} numberOfLines={1}>{courseData?.title || 'Kurs'}</Text>
-                <View style={styles.headerSpacer} />
-            </Animated.View>
+
+                <Text style={[styles.fixedHeaderTitle, { color: theme.text }]} numberOfLines={1}>
+                    {courseData?.title || 'Kurs'}
+                </Text>
+
+                <TouchableOpacity
+                    style={[styles.topCommentBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+                    onPress={() => setCourseCommentsOpen(true)}
+                >
+                    <Feather name="message-circle" size={17} color={theme.primary} />
+                    <Text style={[styles.topCommentCount, { color: theme.text }]}>
+                        {courseCommentsCount}
+                    </Text>
+                </TouchableOpacity>
+            </View>
 
             <Animated.FlatList
                 refreshControl={
@@ -369,89 +404,145 @@ export default function CourseDetailScreen() {
                 scrollEventThrottle={16}
                 ListHeaderComponent={(
                     <>
+                        {/* Pure Media / Animated GIF Banner — Zero overlapping clutter */}
+                        <View style={[styles.mediaBannerCard, { borderColor: theme.border }]}>
+                            {coverImageUri ? (
+                                <ExpoImage
+                                    source={{ uri: coverImageUri }}
+                                    style={styles.mediaBannerImg}
+                                    contentFit="cover"
+                                    autoplay
+                                />
+                            ) : (
+                                <LinearGradient colors={['#065f46', '#0f172a']} style={styles.mediaBannerImg} />
+                            )}
 
-                        <View style={styles.bannerWrap}>
-                            <ImageBackground source={{ uri: courseData.cover || courseData.thumbnail }} style={styles.banner} imageStyle={{ borderRadius: 16 }}>
-                                <LinearGradient colors={["rgba(0,0,0,0.15)", "rgba(0,0,0,0.6)"]} style={styles.bannerOverlay} />
-
-                                {/* Back Button in Banner */}
-                                <TouchableOpacity
-                                    style={styles.backButton}
-                                    onPress={() => navigation.goBack()}
-                                >
-                                    <View style={styles.backButtonInner}>
-                                        <Feather name="arrow-left" size={22} color="#fff" />
+                            <View style={styles.mediaCornerOverlay}>
+                                {courseData.is_purchased ? (
+                                    <View style={styles.bannerPurchasedBadge}>
+                                        <Feather name="check-circle" size={12} color="#fff" />
+                                        <Text style={styles.levelBadgeText}>Sotib olingan</Text>
                                     </View>
+                                ) : <View />}
+
+                                <View style={[styles.levelBadge, { backgroundColor: courseData.level === 'beginner' ? '#10b981' : courseData.level === 'intermediate' ? '#f59e0b' : '#ef4444' }]}>
+                                    <Text style={styles.levelBadgeText}>{courseData.level === 'beginner' ? "Boshlang'ich" : courseData.level === 'intermediate' ? "O'rta" : 'Yuqori'}</Text>
+                                </View>
+                            </View>
+                        </View>
+
+                        {/* Clean Course Header Details Placed BELOW the Banner */}
+                        <View style={styles.courseInfoSection}>
+                            <View style={styles.breadcrumbRow}>
+                                <Text style={[styles.breadcrumbLabel, { color: theme.secondaryText }]}>Kurslar</Text>
+                                <Feather name="chevron-right" size={13} color={theme.secondaryText} />
+                                <Text style={[styles.breadcrumbLabel, { color: theme.primary }]} numberOfLines={1}>
+                                    {courseData.categories?.[0] || 'Kategoriya'}
+                                </Text>
+                            </View>
+
+                            <Text style={[styles.courseTitleMain, { color: theme.text }]}>
+                                {courseData.title}
+                            </Text>
+
+                            <View style={styles.infoChipsWrap}>
+                                <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                                    <Feather name="book" size={12} color="#38bdf8" />
+                                    <Text style={[styles.infoChipText, { color: theme.text }]}>
+                                        {courseData.lessons_count || progress?.total_videos || videos.length || 0} dars
+                                    </Text>
+                                </View>
+
+                                <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                                    <Feather name="users" size={12} color="#10b981" />
+                                    <Text style={[styles.infoChipText, { color: theme.text }]}>
+                                        {courseData.students_count || 0} o'quvchi
+                                    </Text>
+                                </View>
+
+                                <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                                    <Feather name="star" size={12} color="#facc15" />
+                                    <Text style={[styles.infoChipText, { color: theme.text }]}>
+                                        {courseData.rating_avg || '0.0'} ({courseData.rating_count || 0})
+                                    </Text>
+                                </View>
+
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    onPress={() => setCourseCommentsOpen(true)}
+                                    style={[styles.infoChipPill, { backgroundColor: 'rgba(16, 185, 129, 0.14)', borderColor: 'rgba(16, 185, 129, 0.45)' }]}
+                                >
+                                    <Feather name="message-circle" size={12} color="#10b981" />
+                                    <Text style={[styles.infoChipText, { color: '#10b981' }]}>
+                                        {courseCommentsCount} sharh
+                                    </Text>
                                 </TouchableOpacity>
 
-                                <View style={styles.gifBadgeWrap}>
-                                    <View style={[styles.levelBadge, { backgroundColor: courseData.level === 'beginner' ? '#22c55e' : courseData.level === 'intermediate' ? '#f59e0b' : '#ef4444' }]}>
-                                        <Text style={styles.levelBadgeText}>{courseData.level === 'beginner' ? 'Boshlang\'ich' : courseData.level === 'intermediate' ? 'O\'rta' : 'Yuqori'}</Text>
+                                {courseData.certificate_available && (
+                                    <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                                        <Feather name="award" size={12} color="#facc15" />
+                                        <Text style={[styles.infoChipText, { color: theme.text }]}>Sertifikat</Text>
                                     </View>
+                                )}
+                            </View>
+
+                            {/* Author Card */}
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                style={[styles.cleanCardBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+                                onPress={() => courseData.channel_info && navigation.navigate('ChannelProfile', { channel: courseData.channel_info })}
+                            >
+                                <Image source={{ uri: resolveCourseImg(courseData.channel_info?.avatar) }} style={styles.teacherAvatar} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={[styles.cleanCardTitle, { color: theme.text }]}>{courseData.channel_info?.title || "O'qituvchi"}</Text>
+                                    <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]} numberOfLines={1}>
+                                        {courseData.channel_info?.badge || courseData.channel_info?.description || 'Muallif kanali'}
+                                    </Text>
                                 </View>
-                                <View style={styles.bannerBody}>
-                                    <View style={styles.breadcrumbRow}>
-                                        <Text style={styles.breadcrumbText}>Kurslar</Text>
-                                        <Feather name="chevron-right" size={14} color="#fff" />
-                                        <Text style={styles.breadcrumbTextDim}>{courseData.categories?.[0] || 'Kategoriya'}</Text>
-                                    </View>
-                                    <Text style={styles.title}>{courseData.title}</Text>
+                                <View style={styles.toChannelBtn}>
+                                    <Text style={styles.toChannelText}>Kanali</Text>
+                                    <Feather name="chevron-right" size={15} color="#38bdf8" />
+                                </View>
+                            </TouchableOpacity>
 
-                                    <View style={styles.heroChipsRow}>
-                                        {courseData.is_bestseller && <View style={[styles.heroChip, { backgroundColor: 'rgba(245,158,11,0.2)', borderColor: '#f59e0b' }]}><Feather name="trending-up" size={12} color="#f59e0b" /><Text style={[styles.heroChipText, { color: '#fcd34d' }]}>Bestseller</Text></View>}
-                                        {courseData.is_new && <View style={[styles.heroChip, { backgroundColor: 'rgba(34,197,94,0.2)', borderColor: '#22c55e' }]}><Feather name="zap" size={12} color="#22c55e" /><Text style={[styles.heroChipText, { color: '#86efac' }]}>Yangi</Text></View>}
-                                        <View style={[styles.heroChip, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}><Feather name="book" size={12} color="#93c5fd" /><Text style={[styles.heroChipText, { color: theme.text }]}>{courseData.lessons_count || 0} dars</Text></View>
-                                        {courseData.total_duration_minutes > 0 && <View style={[styles.heroChip, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}><Feather name="clock" size={12} color="#93c5fd" /><Text style={[styles.heroChipText, { color: theme.text }]}>{Math.floor(courseData.total_duration_minutes / 60)}s {courseData.total_duration_minutes % 60}m</Text></View>}
-                                        <View style={[styles.heroChip, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}><Feather name="users" size={12} color="#34d399" /><Text style={[styles.heroChipText, { color: theme.text }]}>{courseData.students_count || 0} o'quvchi</Text></View>
-                                        <View style={[styles.heroChip, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}><Feather name="star" size={12} color="#facc15" /><Text style={[styles.heroChipText, { color: theme.text }]}>{courseData.rating_avg || '0.0'} ({courseData.rating_count || 0})</Text></View>
-                                        {courseData.certificate_available && <View style={[styles.heroChip, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}><Feather name="award" size={12} color="#facc15" /><Text style={[styles.heroChipText, { color: theme.text }]}>Sertifikat</Text></View>}
-                                    </View>
-
-                                    <View style={[styles.teacherCard, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}>
-                                        <Image source={{ uri: courseData.channel_info?.avatar }} style={styles.teacherAvatar} />
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={[styles.teacherName, { color: theme.text }]}>{courseData.channel_info?.title}</Text>
-                                            <Text style={[styles.teacherAbout, { color: theme.secondaryText }]}>{courseData.channel_info?.badge || courseData.channel_info?.description}</Text>
+                            {/* Progress or Purchase Card */}
+                            <View style={[styles.cleanPurchaseBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                                {courseData.is_purchased || courseData.is_free ? (
+                                    <>
+                                        <Text style={[styles.cleanCardTitle, { color: theme.text }]}>
+                                            {progress.percent || 0}% tugallangan ({progress.completed_videos || 0}/{progress.total_videos || 0} dars)
+                                        </Text>
+                                        <View style={[styles.progressBarBg, { backgroundColor: theme.border }]}>
+                                            <View style={[styles.progressBarFill, { width: `${progress.percent || 0}%` }]} />
                                         </View>
-                                        <TouchableOpacity
-                                            style={styles.toChannelBtn}
-                                            onPress={() => courseData.channel_info && navigation.navigate('ChannelProfile', { channel: courseData.channel_info })}
-                                        >
-                                            <Text style={styles.toChannelText}>Kanali</Text>
-                                            <Feather name="chevron-right" size={16} color="#93c5fd" />
-                                        </TouchableOpacity>
-                                    </View>
-
-                                    <View style={[styles.progressCard, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}>
-                                        {courseData.is_purchased || courseData.is_free ? (
-                                            <>
-                                                <Text style={[styles.progressTitle, { color: theme.text }]}>{progress.percent || 0}% tugallangan ({progress.completed_videos || 0}/{progress.total_videos || 0} dars)</Text>
-                                                <View style={styles.progressBarBg}><View style={[styles.progressBarFill, { width: `${progress.percent || 0}%` }]} /></View>
-                                                <Text style={styles.progressMeta}>O'rganishni davom eting!</Text>
-                                            </>
+                                        <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]}>
+                                            O'rganishni davom eting!
+                                        </Text>
+                                    </>
+                                ) : (
+                                    <>
+                                        <View style={styles.purchaseHeaderRow}>
+                                            <Text style={[styles.cleanCardTitle, { color: theme.text }]}>Kursni sotib oling</Text>
+                                            <Text style={[styles.priceHighlight, { color: '#10b981' }]}>
+                                                {courseData.price ? `${courseData.price} FixCoin` : 'Bepul'}
+                                            </Text>
+                                        </View>
+                                        {courseData.purchase_scope === 'course' ? (
+                                            <TouchableOpacity style={styles.purchaseBtn} onPress={handlePurchase}>
+                                                <Text style={styles.purchaseBtnText}>
+                                                    {courseData.price && courseData.price !== '0'
+                                                        ? `Butun kursni sotib olish - ${courseData.price} FixCoin`
+                                                        : 'Bepul kursni boshlash'}
+                                                </Text>
+                                            </TouchableOpacity>
                                         ) : (
-                                            <>
-                                                <Text style={[styles.progressTitle, { color: theme.text }]}>Kursni sotib oling</Text>
-                                                {courseData.purchase_scope === 'course' ? (
-                                                    <>
-                                                        <Text style={[styles.progressMeta, { color: theme.secondaryText }]}>Narx: {courseData.price ? `${courseData.price} FixCoin` : 'Bepul'}</Text>
-                                                        <TouchableOpacity style={styles.purchaseBtn} onPress={handlePurchase}>
-                                                            <Text style={styles.purchaseBtnText}>
-                                                                {courseData.price && courseData.price !== '0' ?
-                                                                    `Butun kursni sotib olish - ${courseData.price} FixCoin` :
-                                                                    'Bepul kursni boshlash'
-                                                                }
-                                                            </Text>
-                                                        </TouchableOpacity>
-                                                    </>
-                                                ) : (
-                                                    <Text style={[styles.progressMeta, { color: theme.secondaryText }]}>Oylik sotib olish uchun pastdagi oylardan birini tanlang</Text>
-                                                )}
-                                            </>
+                                            <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]}>
+                                                Oylik sotib olish uchun pastdagi oylardan birini tanlang
+                                            </Text>
                                         )}
-                                    </View>
-                                </View>
-                            </ImageBackground>
+                                    </>
+                                )}
+                            </View>
                         </View>
 
                         {!!courseData.description && (
@@ -487,9 +578,7 @@ export default function CourseDetailScreen() {
                                         ]}>
                                             <Text style={[styles.monthTitle, { color: theme.text }]}>{type.name}</Text>
                                             {!!type.description && <Text style={[styles.monthSubtitle, { color: theme.secondaryText }]}>{type.description}</Text>}
-                                            <TouchableOpacity disabled={locked}>
-                                                <Text style={[styles.monthLink, { color: theme.primary }]}>{type.total_course_videos || 0} dars</Text>
-                                            </TouchableOpacity>
+                                            <Text style={[styles.monthLink, { color: theme.primary }]}>{type.total_course_videos || 0} dars</Text>
 
                                             {isPurchased ? (
                                                 <>
@@ -560,6 +649,15 @@ export default function CourseDetailScreen() {
                                         <Text style={[styles.lessonTitle, { color: theme.placeholderText }]}>{item.title}</Text>
                                         <Text style={[styles.lessonMeta, { color: theme.placeholderText }]}>Sotib olish kerak</Text>
                                     </View>
+                                    <TouchableOpacity
+                                        onPress={() => setVideoCommentsTarget(item)}
+                                        style={[styles.lessonCommentCornerBtn, { backgroundColor: theme.background, borderColor: theme.border }]}
+                                    >
+                                        <Feather name="message-circle" size={13} color={theme.primary} />
+                                        <Text style={[styles.lessonCommentCornerText, { color: theme.text }]}>
+                                            {item.comments_count ?? 0}
+                                        </Text>
+                                    </TouchableOpacity>
                                     <Feather name="lock" color={theme.placeholderText} size={18} />
                                 </View>
                                 <View style={styles.lockedMessage}>
@@ -581,6 +679,15 @@ export default function CourseDetailScreen() {
                                     <Text style={[styles.lessonTitle, { color: theme.text }]}>{item.title}</Text>
                                     <Text style={[styles.lessonMeta, { color: theme.secondaryText }]}>{item.duration || 'N/A'} min • {item.has_test ? 'TEST' : ''}{item.has_test && item.has_assignment ? ' • ' : ''}{item.has_assignment ? 'VAZIFA' : ''}</Text>
                                 </View>
+                                <TouchableOpacity
+                                    onPress={() => setVideoCommentsTarget(item)}
+                                    style={[styles.lessonCommentCornerBtn, { backgroundColor: theme.background, borderColor: theme.border }]}
+                                >
+                                    <Feather name="message-circle" size={13} color={theme.primary} />
+                                    <Text style={[styles.lessonCommentCornerText, { color: theme.text }]}>
+                                        {item.comments_count ?? 0}
+                                    </Text>
+                                </TouchableOpacity>
                                 {done || item.has_passed_test || (item.assignment_checked && item.assignment_grade !== null) ? (
                                     <Feather name="check-circle" color="#22c55e" size={20} />
                                 ) : locked ? (
@@ -679,9 +786,29 @@ export default function CourseDetailScreen() {
                         </View>
                     );
                 }}
+                ListEmptyComponent={() => (
+                    <View style={{ marginHorizontal: 16, marginTop: 8, padding: 18, borderRadius: 16, backgroundColor: theme.cardBackground, borderWidth: 1, borderColor: theme.border, alignItems: 'center', gap: 8 }}>
+                        <Feather name="video" size={26} color={theme.secondaryText} />
+                        <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
+                            {loading ? 'Video darsliklar yuklanmoqda...' : 'Bu bo\'limda video darsliklar topilmadi'}
+                        </Text>
+                        {!loading && !courseData?.is_purchased && !courseData?.is_free && (
+                            <Text style={{ color: theme.secondaryText, fontSize: 12.5, textAlign: 'center' }}>
+                                Barcha darslarni ochish uchun kursni yoki ushbu oyni sotib oling.
+                            </Text>
+                        )}
+                    </View>
+                )}
                 ListFooterComponent={() => {
-                    if (!activeType || (!monthlyTests[activeType.id] && !monthlyAssignments[activeType.id])) {
-                        return null;
+                    const hasMonthly = Boolean(activeType && (monthlyTests[activeType.id] || monthlyAssignments[activeType.id]));
+                    if (!hasMonthly) {
+                        return (
+                            <CourseFeedbackSection
+                                courseId={courseData?.id}
+                                initialRating={courseData?.rating_avg}
+                                navigation={navigation}
+                            />
+                        );
                     }
 
                     const typeProgress = progress.types?.find(t => t.id === activeType.id);
@@ -750,6 +877,12 @@ export default function CourseDetailScreen() {
                                     </Text>
                                 </View>
                             )}
+
+                            <CourseFeedbackSection
+                                courseId={courseData?.id}
+                                initialRating={courseData?.rating_avg}
+                                navigation={navigation}
+                            />
                         </View>
                     );
                 }}
@@ -914,31 +1047,239 @@ export default function CourseDetailScreen() {
                     </View>
                 </View>
             </Modal>
+            {/* Course Comments Modal */}
+            <Modal
+                visible={courseCommentsOpen}
+                animationType="slide"
+                onRequestClose={() => setCourseCommentsOpen(false)}
+            >
+                <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+                    <View style={[styles.fixedTopHeader, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
+                        <TouchableOpacity
+                            style={[styles.topIconBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+                            onPress={() => setCourseCommentsOpen(false)}
+                        >
+                            <Feather name="x" size={20} color={theme.text} />
+                        </TouchableOpacity>
+                        <Text style={[styles.fixedHeaderTitle, { color: theme.text }]} numberOfLines={1}>
+                            Kurs sharhlari ({courseCommentsCount})
+                        </Text>
+                        <View style={{ width: 40 }} />
+                    </View>
+                    <ScrollView showsVerticalScrollIndicator={false}>
+                        <CourseFeedbackSection
+                            mode="course"
+                            courseId={courseData?.id}
+                            initialRating={courseData?.rating_avg}
+                            navigation={navigation}
+                            onCountChange={setCourseCommentsCount}
+                            compactHeader
+                        />
+                    </ScrollView>
+                </SafeAreaView>
+            </Modal>
+
+            {/* Video Lesson Comments Modal */}
+            <Modal
+                visible={videoCommentsTarget !== null}
+                animationType="slide"
+                onRequestClose={() => setVideoCommentsTarget(null)}
+            >
+                <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+                    <View style={[styles.fixedTopHeader, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
+                        <TouchableOpacity
+                            style={[styles.topIconBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+                            onPress={() => setVideoCommentsTarget(null)}
+                        >
+                            <Feather name="x" size={20} color={theme.text} />
+                        </TouchableOpacity>
+                        <Text style={[styles.fixedHeaderTitle, { color: theme.text }]} numberOfLines={1}>
+                            {videoCommentsTarget?.title || 'Darslik sharhlari'}
+                        </Text>
+                        <View style={{ width: 40 }} />
+                    </View>
+                    <ScrollView showsVerticalScrollIndicator={false}>
+                        {videoCommentsTarget && (
+                            <CourseFeedbackSection
+                                mode="video"
+                                videoId={videoCommentsTarget.id}
+                                navigation={navigation}
+                                onCountChange={(cnt) => {
+                                    setVideos((prev) =>
+                                        prev.map((v) =>
+                                            v.id === videoCommentsTarget.id ? { ...v, comments_count: cnt } : v,
+                                        ),
+                                    );
+                                }}
+                                compactHeader
+                            />
+                        )}
+                    </ScrollView>
+                </SafeAreaView>
+            </Modal>
         </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: '#0b1220' },
+    fixedTopHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        gap: 10,
+    },
+    topIconBtn: {
+        width: 38,
+        height: 38,
+        borderRadius: 12,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    fixedHeaderTitle: {
+        flex: 1,
+        fontSize: 16.5,
+        fontWeight: '800',
+    },
+    topCommentBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 10,
+        height: 38,
+        borderRadius: 12,
+        borderWidth: 1,
+    },
+    topCommentCount: {
+        fontSize: 13,
+        fontWeight: '800',
+    },
+    mediaBannerCard: {
+        marginHorizontal: 16,
+        marginTop: 12,
+        height: 205,
+        borderRadius: 20,
+        borderWidth: 1,
+        overflow: 'hidden',
+        backgroundColor: '#0f172a',
+        position: 'relative',
+    },
+    mediaBannerImg: {
+        width: '100%',
+        height: '100%',
+    },
+    mediaCornerOverlay: {
+        position: 'absolute',
+        top: 12,
+        left: 12,
+        right: 12,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    bannerPurchasedBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: 'rgba(16, 185, 129, 0.94)',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
+    },
+    courseInfoSection: {
+        paddingHorizontal: 16,
+        paddingTop: 14,
+        gap: 12,
+    },
+    breadcrumbLabel: {
+        fontSize: 12.5,
+        fontWeight: '700',
+    },
+    courseTitleMain: {
+        fontSize: 22,
+        fontWeight: '900',
+        lineHeight: 28,
+    },
+    infoChipsWrap: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    infoChipPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 999,
+        borderWidth: 1,
+    },
+    infoChipText: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    cleanCardBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 12,
+        borderRadius: 16,
+        borderWidth: 1,
+    },
+    cleanCardTitle: {
+        fontSize: 14.5,
+        fontWeight: '800',
+    },
+    cleanCardSub: {
+        fontSize: 12.5,
+        marginTop: 2,
+    },
+    cleanPurchaseBox: {
+        padding: 14,
+        borderRadius: 16,
+        borderWidth: 1,
+        gap: 8,
+    },
+    purchaseHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    priceHighlight: {
+        fontSize: 16,
+        fontWeight: '900',
+    },
+    lessonCommentCornerBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 10,
+        borderWidth: 1,
+        marginRight: 4,
+    },
+    lessonCommentCornerText: {
+        fontSize: 11.5,
+        fontWeight: '800',
+    },
 
     // Back Button in Banner
-    backButton: {
-        position: 'absolute',
-        top: 16,
-        left: 16,
-        zIndex: 10,
-        width: 44,
-        height: 44,
-    },
+    bannerTopBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
+    backButton: { width: 42, height: 42 },
     backButtonInner: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: 'rgba(15, 23, 42, 0.7)',
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderColor: 'rgba(255, 255, 255, 0.16)',
     },
 
     // Animated Header
@@ -976,13 +1317,20 @@ const styles = StyleSheet.create({
         width: 40,
     },
 
-    bannerWrap: { margin: 16, borderRadius: 16, overflow: 'hidden' },
-    banner: { width: '100%', height: 470 },
-    bannerOverlay: { ...StyleSheet.absoluteFillObject, borderRadius: 16 },
-    bannerBody: { position: 'absolute', left: 16, right: 16, bottom: 16 },
-    gifBadgeWrap: { position: 'absolute', top: 12, left: 72, backgroundColor: 'rgba(2,6,23,0.6)', padding: 8, borderRadius: 12, borderWidth: 1, borderColor: '#1f2937' },
-    levelBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+    bannerWrap: { marginHorizontal: 16, marginTop: 10, marginBottom: 14, borderRadius: 22, overflow: 'hidden', backgroundColor: '#0f172a', borderWidth: 1, borderColor: 'rgba(148,163,184,0.18)' },
+    banner: { width: '100%', minHeight: 360, padding: 16, justifyContent: 'space-between' },
+    bannerOverlay: { ...StyleSheet.absoluteFillObject, borderRadius: 22 },
+    bannerBody: { gap: 2 },
+    levelBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
     levelBadgeText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+    heroChipDark: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, backgroundColor: 'rgba(15,23,42,0.72)', borderColor: 'rgba(148,163,184,0.22)' },
+    heroChipTextDark: { color: '#e2e8f0', fontWeight: '700', fontSize: 11 },
+    teacherCardDark: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1, backgroundColor: 'rgba(15,23,42,0.72)', borderColor: 'rgba(148,163,184,0.22)', marginBottom: 10 },
+    teacherNameDark: { color: '#f8fafc', fontWeight: '800', fontSize: 14 },
+    teacherAboutDark: { color: '#cbd5e1', fontSize: 12, marginTop: 2 },
+    progressCardDark: { padding: 14, borderRadius: 14, borderWidth: 1, backgroundColor: 'rgba(15,23,42,0.78)', borderColor: 'rgba(148,163,184,0.22)' },
+    progressTitleDark: { color: '#f8fafc', fontWeight: '800', fontSize: 14, marginBottom: 8 },
+    progressMetaDark: { color: '#cbd5e1', fontSize: 12 },
 
     breadcrumbRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
     breadcrumbText: { color: '#cbd5e1', fontWeight: '700', fontSize: 12 },
@@ -1079,7 +1427,7 @@ const styles = StyleSheet.create({
     btnDisabled: { opacity: 0.5 },
     secondaryDisabled: { opacity: 0.5 },
 
-    lockedMessage: { marginTop: 8, padding: 8, backgroundColor: 'rgba(239, 68, 68, 0.75)', borderRadius: 6, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', flexDirection: 'row', alignItems: 'center', gap: 6 },
+    lockedMessage: { marginTop: 8, marginBottom: 8, padding: 10, backgroundColor: 'rgba(245, 158, 11, 0.14)', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.35)', flexDirection: 'row', alignItems: 'center', gap: 8 },
     lockedMessageText: { fontSize: 12, fontWeight: '600', flex: 1 },
 
     modalBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },

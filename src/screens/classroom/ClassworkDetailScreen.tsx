@@ -13,7 +13,7 @@ import {
     Modal
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import Feather from 'react-native-vector-icons/Feather';
+import Feather from '@expo/vector-icons/Feather';
 import { classroomAPI } from '../../services/apiClassroom';
 
 export default function ClassworkDetailScreen({ navigation, route }) {
