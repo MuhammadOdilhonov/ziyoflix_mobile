@@ -20,6 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { devicesAPI } from '../../services/apiDevices';
 import { BaseUrlReels } from '../../services/apiService';
 import {
@@ -30,9 +31,7 @@ import {
 } from '../../services/apiGamification';
 import { getWalletBalance } from '../../services/apiProfile';
 import { NOTIFICATIONS_UPDATED_EVENT } from '../../components/common/NotificationBanner';
-import {
-  ActivityCalendarModal,
-} from '../../components/common/MutolaaProgressWidgets';
+import { ProfileProgressRing } from '../../components/common/MutolaaProgressWidgets';
 import {
   calculateLevelProgress,
   DAILY_GOAL_MINUTES,
@@ -50,6 +49,7 @@ function resolveAvatar(avatar?: string | null): string | null {
 export default function ProfileScreen() {
   const { user, logout, isAuthenticated } = useAuth();
   const { theme, isDarkMode, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
 
@@ -70,7 +70,6 @@ export default function ProfileScreen() {
     isGoalMet: false,
     activeDays: [],
   });
-  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const loadStats = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -85,7 +84,7 @@ export default function ProfileScreen() {
       ]);
 
       // Merge watched minutes from local tracker and backend daily plan
-      const planMins = Number(plan?.active_minutes || 0);
+      const planMins = Number(plan?.active_minutes) || 0;
       const mergedMins = Math.max(localDaily.watchedMinutes, planMins);
       const mergedRatio = Math.min(1, mergedMins / DAILY_GOAL_MINUTES);
       setDailyProgress({
@@ -96,15 +95,20 @@ export default function ProfileScreen() {
         isGoalMet: mergedMins >= DAILY_GOAL_MINUTES,
       });
 
-      const resolvedXp = Number(gameProf?.xp ?? overview?.stats?.videos_watched * 40 ?? 0);
-      const resolvedStreak = Number(gameProf?.streak_days ?? (localDaily.activeDays.length || 0));
+      const fallbackVideoXp = (Number(overview?.stats?.videos_watched) || 0) * 40;
+      const rawGameXp = Number(gameProf?.xp);
+      const resolvedXp = Number.isFinite(rawGameXp) ? Math.max(0, Math.round(rawGameXp)) : fallbackVideoXp;
+      const rawStreak = Number(gameProf?.streak_days);
+      const resolvedStreak = Number.isFinite(rawStreak) ? Math.max(0, Math.round(rawStreak)) : (localDaily.activeDays.length || 0);
       setXp(resolvedXp);
       setStreak(resolvedStreak);
 
       if (walletRes) {
-        setBalance(walletRes.balance ?? walletRes.calculated_balance ?? 0);
+        const wb = Number(walletRes.balance ?? walletRes.calculated_balance ?? 0);
+        setBalance(Number.isFinite(wb) ? wb : 0);
       } else if (overview?.stats?.wallet_balance !== undefined) {
-        setBalance(overview.stats.wallet_balance);
+        const wb = Number(overview.stats.wallet_balance);
+        setBalance(Number.isFinite(wb) ? wb : 0);
       }
 
       if (lbRes?.my_rank) {
@@ -221,36 +225,29 @@ export default function ProfileScreen() {
   }
 
   const bentoActions = [
-    { title: 'Umumiy analiz', sub: 'Kunlik maqsad & XP', icon: 'bar-chart-2', color: '#10b981', screen: 'StudentOverview' },
-    { title: "Ko'nikmalar", sub: "O'zlashtirish darajasi", icon: 'trending-up', color: '#38bdf8', screen: 'Skills' },
-    { title: "Reyting & Do'stlar", sub: 'Haftalik yetakchilar', icon: 'award', color: '#f59e0b', screen: 'Leaderboard' },
-    { title: 'Nishonlar', sub: 'Yutuq va mukofotlar', icon: 'shield', color: '#a855f7', screen: 'Achievements' },
-    { title: 'ZiyoFlix Market', sub: "XP ga sovg'alar", icon: 'shopping-bag', color: '#06b6d4', screen: 'Market' },
-    {
-      title: 'Bildirishnomalar',
-      sub: 'Yangilik & Xabarlar',
-      icon: 'bell',
-      color: '#ec4899',
-      badge: unreadCount > 0 ? unreadCount : undefined,
-      screen: 'Notifications',
-    },
+    { title: t('profile.activity'), sub: t('profile.activitySub'), icon: 'calendar', color: '#22c55e', screen: 'Activity' },
+    { title: t('profile.overview'), sub: t('profile.overviewSub'), icon: 'bar-chart-2', color: '#10b981', screen: 'StudentOverview' },
+    { title: t('profile.skills'), sub: t('profile.skillsSub'), icon: 'trending-up', color: '#38bdf8', screen: 'Skills' },
+    { title: t('profile.leaderboard'), sub: t('profile.leaderboardSub'), icon: 'award', color: '#f59e0b', screen: 'Leaderboard' },
+    { title: t('profile.achievements'), sub: t('profile.achievementsSub'), icon: 'shield', color: '#a855f7', screen: 'Achievements' },
+    { title: t('profile.market'), sub: t('profile.marketSub'), icon: 'shopping-bag', color: '#06b6d4', screen: 'Market' },
   ];
 
   const learningMenu = [
-    { title: 'Mening obunalarim', icon: 'users', color: '#10b981', screen: 'MySubscriptions' },
-    { title: 'Video darsliklarim', icon: 'play-circle', color: '#3b82f6', screen: 'PurchasedCourses' },
-    { title: 'Saqlanganlar', icon: 'bookmark', color: '#f43f5e', screen: 'SavedReels' },
-    { title: 'Yuborilgan vazifalar', icon: 'file-text', color: '#14b8a6', screen: 'SubmittedAssignments' },
-    { title: 'Test natijalari', icon: 'check-square', color: '#6366f1', screen: 'TestResults' },
-    { title: 'Sertifikatlarim', icon: 'award', color: '#eab308', screen: 'Certificates' },
+    { title: t('profile.subscriptions'), icon: 'users', color: '#10b981', screen: 'MySubscriptions' },
+    { title: t('profile.myCourses'), icon: 'play-circle', color: '#3b82f6', screen: 'PurchasedCourses' },
+    { title: t('profile.saved'), icon: 'bookmark', color: '#f43f5e', screen: 'SavedReels' },
+    { title: t('profile.assignments'), icon: 'file-text', color: '#14b8a6', screen: 'SubmittedAssignments' },
+    { title: t('profile.tests'), icon: 'check-square', color: '#6366f1', screen: 'TestResults' },
+    { title: t('profile.certificates'), icon: 'award', color: '#eab308', screen: 'Certificates' },
     { title: 'Like & Izohlar', icon: 'heart', color: '#ef4444', screen: 'LikesComments' },
-    { title: 'Platforma yangiliklari', icon: 'rss', color: '#22c55e', screen: 'PlatformNews' },
+    { title: t('profile.platformNews'), icon: 'rss', color: '#22c55e', screen: 'PlatformNews' },
   ];
 
   const accountMenu = [
-    { title: 'Hamyon (FixCoin)', icon: 'credit-card', color: '#0ea5e9', screen: 'Wallet' },
-    { title: 'QR-kod skaneri', icon: 'maximize', color: '#10b981', screen: 'QRScanner' },
-    { title: 'Sozlamalar', icon: 'settings', color: '#94a3b8', screen: 'Settings' },
+    { title: t('profile.wallet'), icon: 'credit-card', color: '#0ea5e9', screen: 'Wallet' },
+    { title: t('profile.qrLogin'), icon: 'maximize', color: '#10b981', screen: 'QRScanner' },
+    { title: t('profile.settings'), icon: 'settings', color: '#94a3b8', screen: 'Settings' },
   ];
 
   const nextLevelStepXp = Math.round(levelInfo.requiredForNext * 1.3);
@@ -266,7 +263,7 @@ export default function ProfileScreen() {
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
 
-        <Text style={[styles.headerBrand, { color: theme.text }]}>Profil</Text>
+        <Text style={[styles.headerBrand, { color: theme.text }]}>{t('profile.title')}</Text>
 
         <View style={styles.topRightActions}>
           <TouchableOpacity
@@ -312,7 +309,7 @@ export default function ProfileScreen() {
           gap: 16,
         }}
       >
-        {/* Sleek Gradient Hero Card */}
+        {/* Sleek Gradient Hero Card with Stacked Daily Goal & Level Progress Circles */}
         <LinearGradient
           colors={isDarkMode ? ['#064e3b', '#0f172a'] : ['#059669', '#047857']}
           start={{ x: 0, y: 0 }}
@@ -343,6 +340,47 @@ export default function ProfileScreen() {
               {Boolean(user?.email) && (
                 <Text style={styles.heroEmail} numberOfLines={1}>{user.email}</Text>
               )}
+              <View style={styles.inlineRankHeroPill}>
+                <Feather name="award" size={11} color="#38bdf8" />
+                <Text style={styles.inlineRankHeroText}>
+                  {t('profile.rank')}: #{myRank ?? '—'} {t('profile.rankSuffix')}
+                </Text>
+              </View>
+            </View>
+
+            {/* Stacked Circular Rings Opposite Avatar & Name: Top = Daily Streak, Bottom = Level */}
+            <View style={styles.stackedCirclesCol}>
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={() => navigation.navigate('Activity')}
+              >
+                <ProfileProgressRing
+                  size={54}
+                  strokeWidth={4}
+                  progressRatio={dailyProgress.progressRatio}
+                  valueText={String(streak)}
+                  labelText={t('profile.dailyLabel')}
+                  startColor="#84cc16"
+                  endColor="#22c55e"
+                  gradId="heroDailyCircle"
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={() => navigation.navigate('Achievements')}
+              >
+                <ProfileProgressRing
+                  size={54}
+                  strokeWidth={4}
+                  progressRatio={(levelInfo.percent || 0) / 100}
+                  valueText={String(levelInfo.level)}
+                  labelText={t('profile.levelLabel')}
+                  startColor="#38bdf8"
+                  endColor="#06b6d4"
+                  gradId="heroLevelCircle"
+                />
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -350,19 +388,19 @@ export default function ProfileScreen() {
             <View style={styles.statCell}>
               <View style={styles.statValueRow}>
                 <Ionicons name="flash" size={14} color="#fde047" />
-                <Text style={styles.statNum}>{xp.toLocaleString()}</Text>
+                <Text style={styles.statNum}>{Number(xp || 0).toLocaleString()}</Text>
               </View>
               <Text style={styles.statLabel}>Jami XP</Text>
             </View>
 
             <View style={styles.statDivider} />
 
-            <TouchableOpacity style={styles.statCell} onPress={() => setCalendarOpen(true)}>
+            <TouchableOpacity style={styles.statCell} onPress={() => navigation.navigate('Activity')}>
               <View style={styles.statValueRow}>
-                <Ionicons name="flame" size={14} color="#fb923c" />
-                <Text style={styles.statNum}>{streak} kun</Text>
+                <Feather name="clock" size={14} color="#84cc16" />
+                <Text style={styles.statNum}>{dailyProgress.watchedMinutes}/25m</Text>
               </View>
-              <Text style={styles.statLabel}>Faollik</Text>
+              <Text style={styles.statLabel}>{t('profile.activity')}</Text>
             </TouchableOpacity>
 
             <View style={styles.statDivider} />
@@ -370,95 +408,16 @@ export default function ProfileScreen() {
             <TouchableOpacity style={styles.statCell} onPress={() => navigation.navigate('Wallet')}>
               <View style={styles.statValueRow}>
                 <Ionicons name="wallet" size={14} color="#34d399" />
-                <Text style={styles.statNum}>{balance}</Text>
+                <Text style={styles.statNum}>{Number(balance || 0).toLocaleString()}</Text>
               </View>
               <Text style={styles.statLabel}>FixCoin</Text>
             </TouchableOpacity>
           </View>
         </LinearGradient>
 
-        {/* Mutolaa-style Elongated Glowing 25-Min Daily Video Goal Card */}
-        <View style={[styles.goalCard, { backgroundColor: theme.cardBackground, borderColor: 'rgba(34, 197, 94, 0.38)' }]}>
-          <View style={styles.goalHeaderRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-              <View style={[styles.goalIconBubble, { backgroundColor: dailyProgress.isGoalMet ? '#22c55e' : 'rgba(34, 197, 94, 0.16)' }]}>
-                <Feather name={dailyProgress.isGoalMet ? 'check' : 'clock'} size={15} color={dailyProgress.isGoalMet ? '#fff' : '#22c55e'} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.goalTitle, { color: theme.text }]}>
-                  {dailyProgress.isGoalMet ? 'Bugungi reja bajarildi' : 'Kunlik video rejasi (25 min)'}
-                </Text>
-                <Text style={[styles.goalSub, { color: '#4ade80' }]}>
-                  Bugun: {dailyProgress.watchedMinutes} / {DAILY_GOAL_MINUTES} daqiqa
-                </Text>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => setCalendarOpen(true)}
-              style={styles.streakPillBtn}
-            >
-              <Ionicons name="flame" size={14} color="#fb923c" />
-              <Text style={styles.streakPillText}>Faollik</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Elongated Glowing Bar */}
-          <View style={styles.glowTrackWrap}>
-            <LinearGradient
-              colors={['#84cc16', '#22c55e']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[
-                styles.glowFillBar,
-                { width: `${Math.max(4, dailyProgress.percent)}%` },
-              ]}
-            />
-          </View>
-        </View>
-
-        {/* Inline Rank + Level XP Progression (Stays on Profile — 300 XP +30% per level) */}
-        <View style={[styles.levelRankCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <View style={styles.levelTopRow}>
-            <View style={styles.levelBadgePill}>
-              <Ionicons name="trophy" size={14} color="#facc15" />
-              <Text style={styles.levelBadgeText}>{levelInfo.level}-daraja</Text>
-            </View>
-
-            <View style={styles.inlineRankBadge}>
-              <Feather name="award" size={13} color="#38bdf8" />
-              <Text style={styles.inlineRankText}>
-                Reyting: #{myRank ?? '—'} o'rin
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.levelProgressMeta}>
-            <Text style={[styles.levelXpText, { color: theme.text }]}>
-              {levelInfo.xpInLevel} / {levelInfo.requiredForNext} XP
-            </Text>
-            <Text style={[styles.levelPctText, { color: theme.primary }]}>
-              {levelInfo.percent}%
-            </Text>
-          </View>
-
-          <View style={[styles.levelBarTrack, { backgroundColor: theme.border }]}>
-            <LinearGradient
-              colors={['#38bdf8', '#10b981']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.levelBarFill, { width: `${Math.max(4, levelInfo.percent)}%` }]}
-            />
-          </View>
-
-          <Text style={[styles.levelHintText, { color: theme.secondaryText }]}>
-            Keyingi ({levelInfo.level + 1}-daraja) talabi: {nextLevelStepXp} XP (+30% o'sish)
-          </Text>
-        </View>
-
-        {/* Bento Grid: Student Dashboard & Quick Hub */}
+        {/* Bento Grid: Essential Student Dashboard */}
         <View>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>O'quvchi paneli</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('profile.studentPanel')}</Text>
           <View style={styles.bentoGrid}>
             {bentoActions.map((card) => (
               <TouchableOpacity
@@ -486,7 +445,7 @@ export default function ProfileScreen() {
 
         {/* Learning Activity Menu */}
         <View>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Ta'lim va natijalar</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('profile.eduAndResults')}</Text>
           <View style={[styles.menuCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             {learningMenu.map((item, idx) => (
               <TouchableOpacity
@@ -540,15 +499,6 @@ export default function ProfileScreen() {
           </View>
         </View>
       </ScrollView>
-
-      {/* Mutolaa-style Activity Calendar Modal */}
-      <ActivityCalendarModal
-        visible={calendarOpen}
-        onClose={() => setCalendarOpen(false)}
-        streakDays={streak}
-        totalXp={xp}
-        activeDays={dailyProgress.activeDays}
-      />
 
       <Modal transparent visible={isLoggingOut} animationType="fade">
         <View style={styles.logoutOverlay}>
@@ -624,10 +574,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroInfo: { flex: 1 },
-  heroName: { color: '#ffffff', fontSize: 18, fontWeight: '900' },
-  heroUsername: { color: '#a7f3d0', fontSize: 13, fontWeight: '700', marginTop: 2 },
-  heroEmail: { color: 'rgba(255, 255, 255, 0.72)', fontSize: 12, marginTop: 2 },
+  heroInfo: { flex: 1, gap: 1 },
+  heroName: { color: '#ffffff', fontSize: 17.5, fontWeight: '900' },
+  heroUsername: { color: '#a7f3d0', fontSize: 12.5, fontWeight: '700', marginTop: 1 },
+  heroEmail: { color: 'rgba(255, 255, 255, 0.72)', fontSize: 11.5, marginTop: 1 },
+  inlineRankHeroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 5,
+    backgroundColor: 'rgba(2, 6, 23, 0.35)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.32)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  inlineRankHeroText: { color: '#e0f2fe', fontSize: 11, fontWeight: '800' },
+  stackedCirclesCol: {
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   statStrip: {
     flexDirection: 'row',
     alignItems: 'center',

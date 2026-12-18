@@ -228,6 +228,52 @@ export async function ratePodcast(slug: string, rating: number): Promise<void> {
   await apiService.post(`/podcasts/${encodeURIComponent(slug)}/ratings/`, { rating });
 }
 
-export async function commentOnPodcast(slug: string, text: string): Promise<void> {
-  await apiService.post(`/podcasts/${encodeURIComponent(slug)}/comments/`, { text });
+export interface PodcastComment {
+  id: number | string;
+  author_name: string;
+  author_avatar?: string | null;
+  text: string;
+  created_at?: string;
+}
+
+export async function getPodcastComments(slug: string): Promise<PodcastComment[]> {
+  try {
+    const res = await apiService.get(`/podcasts/${encodeURIComponent(slug)}/comments/`, silentConfig);
+    if (res.status < 400 && typeof res.data !== 'string') {
+      const list = Array.isArray(res.data) ? res.data : res.data?.results || res.data?.comments || [];
+      if (Array.isArray(list) && list.length > 0) return list;
+    }
+  } catch {
+    // ignore and fall back to sample comments for demo preview
+  }
+  if (slug.startsWith('demo-')) {
+    return [
+      {
+        id: 'demo-c-1',
+        author_name: 'Azizbek T.',
+        text: "Juda foydali suhbat bo'libdi, keyingi epizodlarni ham kutamiz!",
+        created_at: '2 soat oldin',
+      },
+      {
+        id: 'demo-c-2',
+        author_name: 'Madina R.',
+        text: "Amaliy maslahatlar va fokus texnikasi juda yoqdi.",
+        created_at: 'Kecha',
+      },
+    ];
+  }
+  return [];
+}
+
+export async function commentOnPodcast(slug: string, text: string): Promise<PodcastComment> {
+  const res = await apiService.post(`/podcasts/${encodeURIComponent(slug)}/comments/`, { text });
+  if (res.data && typeof res.data === 'object' && res.data.id) {
+    return res.data as PodcastComment;
+  }
+  return {
+    id: `local-${Date.now()}`,
+    author_name: 'Siz',
+    text,
+    created_at: 'Hozirgina',
+  };
 }

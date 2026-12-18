@@ -555,9 +555,9 @@ export default function ChannelProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
-      {/* Floating back button above banner cleanly respecting status bar */}
-      <View style={[styles.header, { top: Math.max(insets.top, 12) + 8 }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+      {/* Floating back button below status bar cleanly inside top banner */}
+      <View style={[styles.header, { top: Math.max(insets.top, 12) + 14 }]}>
         <TouchableOpacity
           style={[styles.backBtn, { backgroundColor: 'rgba(2, 6, 23, 0.65)' }]}
           onPress={() => navigation.goBack()}
@@ -567,7 +567,7 @@ export default function ChannelProfileScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Banner */}
+        {/* Banner positioned below top status bar so banner artwork isn't cropped */}
         <View style={styles.bannerContainer}>
           <Image
             source={{ uri: channel.banner || channel.avatar }}
@@ -744,8 +744,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bannerContainer: {
-    width: '100%',
-    height: 138,
+    marginTop: 8,
+    marginHorizontal: 12,
+    borderRadius: 18,
+    overflow: 'hidden',
+    height: 148,
     position: 'relative',
   },
   banner: {

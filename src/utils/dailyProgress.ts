@@ -9,6 +9,45 @@ const WATCH_DATE_KEY = 'ziyo_daily_watch_date';
 const WATCH_SECONDS_KEY = 'ziyo_daily_watch_seconds';
 const ACTIVE_DAYS_KEY = 'ziyo_active_days_history';
 const SAVED_PODCASTS_KEY = 'ziyo_local_saved_podcasts';
+const FREEZE_COUNT_KEY = 'ziyo_streak_freezes_count';
+const FROZEN_DAYS_KEY = 'ziyo_frozen_days_history';
+const SPENT_COINS_KEY = 'ziyo_local_freeze_spent_coins';
+const STREAK_START_KEY = 'ziyo_streak_started_date';
+
+export const FREEZE_UPDATED_EVENT = 'ziyo_freeze_state_updated';
+
+export interface FreezeState {
+  freezes: number;
+  frozenDays: string[];
+  spentCoins: number;
+  startedDate: string;
+}
+
+export interface TreeGrowthStage {
+  stage: number; // 0..6
+  label: string;
+  nextMilestoneLabel: string;
+  targetDays: number;
+}
+
+export function getTreeGrowthStage(streakDays: number): TreeGrowthStage {
+  const days = Math.max(0, Math.floor(Number(streakDays) || 0));
+  if (days >= 180) return { stage: 6, label: 'Ziyo Daraxti', nextMilestoneLabel: '12 oy', targetDays: 365 };
+  if (days >= 90) return { stage: 5, label: 'Oltin Chinor', nextMilestoneLabel: '6 oy', targetDays: 180 };
+  if (days >= 30) return { stage: 4, label: 'Kuchli Daraxt', nextMilestoneLabel: '2 oy', targetDays: 60 };
+  if (days >= 15) return { stage: 3, label: 'Yosh Daraxt', nextMilestoneLabel: '1 oy', targetDays: 30 };
+  if (days >= 5) return { stage: 2, label: "Ko'chat", nextMilestoneLabel: '15 kun', targetDays: 15 };
+  if (days >= 3) return { stage: 1, label: 'Nihol', nextMilestoneLabel: '5 kun', targetDays: 5 };
+  if (days >= 1) return { stage: 1, label: 'Niholcha', nextMilestoneLabel: '3 kun', targetDays: 3 };
+  return { stage: 0, label: "Urug'", nextMilestoneLabel: '1 kun', targetDays: 1 };
+}
+
+export function formatDateDDMMYYYY(d = new Date()): string {
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}.${mm}.${yyyy}`;
+}
 
 export interface DailyProgressState {
   dateKey: string;
@@ -174,4 +213,63 @@ export async function toggleLocalSavedPodcast(slug: string, saved: boolean): Pro
     : current.filter((s) => s !== slug);
   await AsyncStorage.setItem(SAVED_PODCASTS_KEY, JSON.stringify(next));
   return next;
+}
+
+export async function getFreezeState(): Promise<FreezeState> {
+  try {
+    const [rawFreezes, rawDays, rawSpent, rawStart] = await Promise.all([
+      AsyncStorage.getItem(FREEZE_COUNT_KEY),
+      AsyncStorage.getItem(FROZEN_DAYS_KEY),
+      AsyncStorage.getItem(SPENT_COINS_KEY),
+      AsyncStorage.getItem(STREAK_START_KEY),
+    ]);
+
+    let startedDate = rawStart;
+    if (!startedDate) {
+      startedDate = formatDateDDMMYYYY(new Date());
+      await AsyncStorage.setItem(STREAK_START_KEY, startedDate);
+    }
+
+    let frozenDays: string[] = [];
+    if (rawDays) {
+      try {
+        const parsed = JSON.parse(rawDays);
+        if (Array.isArray(parsed)) frozenDays = parsed;
+      } catch {
+        frozenDays = [];
+      }
+    }
+
+    return {
+      freezes: Math.max(0, parseInt(rawFreezes || '0', 10) || 0),
+      frozenDays,
+      spentCoins: Math.max(0, parseInt(rawSpent || '0', 10) || 0),
+      spentCoinsSafe: undefined,
+      startedDate,
+    } as FreezeState;
+  } catch {
+    return {
+      freezes: 0,
+      frozenDays: [],
+      spentCoins: 0,
+      startedDate: formatDateDDMMYYYY(new Date()),
+    };
+  }
+}
+
+export async function purchaseFreezePack(qty: number, costCoins: number): Promise<FreezeState> {
+  const current = await getFreezeState();
+  const nextFreezes = current.freezes + qty;
+  const nextSpent = current.spentCoins + costCoins;
+  await Promise.all([
+    AsyncStorage.setItem(FREEZE_COUNT_KEY, String(nextFreezes)),
+    AsyncStorage.setItem(SPENT_COINS_KEY, String(nextSpent)),
+  ]);
+  const updated: FreezeState = {
+    ...current,
+    freezes: nextFreezes,
+    spentCoins: nextSpent,
+  };
+  DeviceEventEmitter.emit(FREEZE_UPDATED_EVENT, updated);
+  return updated;
 }

@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { NavigationContainerRef } from '@react-navigation/native';
 import { AuthProvider } from './src/context/AuthContext';
 import { ThemeProvider } from './src/context/ThemeContext';
+import { LanguageProvider } from './src/context/LanguageContext';
 import RootNavigation from './src/navigation';
 import NetworkStatusBar from './src/components/NetworkStatusBar';
 import NotificationBanner from './src/components/common/NotificationBanner';
@@ -36,18 +37,20 @@ export default function App() {
     <GestureHandlerRootView style={styles.container}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <AuthProvider>
-            <View style={styles.container}>
-              <StatusBar barStyle="light-content" />
-              <NetworkStatusBar />
-              <RootNavigation
-                navigationRef={navigationRef}
-                onStateChange={onNavigationStateChange}
-              />
-              <NotificationBanner navigationRef={navigationRef} />
-              {shouldShowSnow && <Snow />}
-            </View>
-          </AuthProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <View style={styles.container}>
+                <StatusBar barStyle="light-content" />
+                <NetworkStatusBar />
+                <RootNavigation
+                  navigationRef={navigationRef}
+                  onStateChange={onNavigationStateChange}
+                />
+                <NotificationBanner navigationRef={navigationRef} />
+                {shouldShowSnow && <Snow />}
+              </View>
+            </AuthProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -21,9 +21,29 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../../context/LanguageContext';
 import { profileSettingsAPI } from '../../services/apiProfileSettings';
 import { devicesAPI } from '../../services/apiDevices';
 import apiService, { BaseUrlReels } from '../../services/apiService';
+
+const COUNTRY_CODES = [
+  { code: '+998', label: "O'zbekiston" },
+  { code: '+7', label: "Qozog'iston / Rossiya" },
+  { code: '+1', label: 'AQSH / Kanada' },
+  { code: '+90', label: 'Turkiya' },
+  { code: '+44', label: 'Buyuk Britaniya' },
+  { code: '+49', label: 'Germaniya' },
+  { code: '+82', label: 'Janubiy Koreya' },
+];
+
+function splitPhoneCountry(rawPhone?: string | null): { code: string; local: string } {
+  const s = String(rawPhone || '').trim();
+  if (!s) return { code: '+998', local: '' };
+  const sorted = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
+  const found = sorted.find((c) => s.startsWith(c.code));
+  if (found) return { code: found.code, local: s.slice(found.code.length).trim() };
+  return { code: '+998', local: s.replace(/^\+?998/, '').trim() };
+}
 
 type SectionKey =
   | 'menu'
@@ -68,8 +88,11 @@ export default function SettingsScreen() {
   const { theme, toggleTheme, isDarkMode } = useTheme();
   const navigation = useNavigation<any>();
   const { user, logout } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
 
   const [section, setSection] = useState<SectionKey>('menu');
+  const [countryCode, setCountryCode] = useState('+998');
+  const [countryModalOpen, setCountryModalOpen] = useState(false);
   const [profileData, setProfileData] = useState({
     firstName: '',
     lastName: '',
@@ -78,6 +101,7 @@ export default function SettingsScreen() {
     phone: '',
     location: '',
     birthDate: '',
+    role: 'user',
     avatar: '',
   });
   const [originalProfileData, setOriginalProfileData] = useState<any>(null);
@@ -126,14 +150,17 @@ export default function SettingsScreen() {
       const res = await profileSettingsAPI.getProfile();
       if (res.success && res.data) {
         const d = res.data;
+        const split = splitPhoneCountry(d.phone);
+        setCountryCode(split.code);
         const next = {
           firstName: d.first_name || '',
           lastName: d.last_name || '',
           slug: d.username || '',
           email: d.email || '',
-          phone: d.phone || '',
+          phone: split.local,
           location: d.location || '',
-          birthDate: d.birth_date || '',
+          birthDate: d.birth_date ? String(d.birth_date).slice(0, 10) : '',
+          role: d.role || 'student',
           avatar: d.avatar || '',
         };
         setProfileData(next);
@@ -143,14 +170,17 @@ export default function SettingsScreen() {
       const stored = await AsyncStorage.getItem('user');
       if (stored) {
         const u = JSON.parse(stored);
+        const split = splitPhoneCountry(u.phone);
+        setCountryCode(split.code);
         const next = {
           firstName: u.first_name || '',
           lastName: u.last_name || '',
           slug: u.username || u.slug || '',
           email: u.email || '',
-          phone: u.phone || '',
+          phone: split.local,
           location: u.location || '',
-          birthDate: u.birth_date || '',
+          birthDate: u.birth_date ? String(u.birth_date).slice(0, 10) : '',
+          role: u.role || 'student',
           avatar: u.avatar || '',
         };
         setProfileData(next);
@@ -267,18 +297,36 @@ export default function SettingsScreen() {
     }
     try {
       setSaving(true);
+      const cleanLocalPhone = (profileData.phone || '').replace(/[^\d]/g, '');
+      const fullPhone = cleanLocalPhone ? `${countryCode}${cleanLocalPhone}` : '';
+      const cleanBirthDate = (profileData.birthDate || '').trim();
+      if (cleanBirthDate && !/^\d{4}-\d{2}-\d{2}$/.test(cleanBirthDate)) {
+        Alert.alert('Xato', "Tug'ilgan sana YYYY-OO-KK formatida bo'lishi kerak (masalan: 2002-05-14).");
+        setSaving(false);
+        return;
+      }
       const res = await profileSettingsAPI.updateProfile({
         first_name: profileData.firstName,
         last_name: profileData.lastName,
         username: profileData.slug,
         email: profileData.email,
-        phone: profileData.phone,
+        phone: fullPhone,
         location: profileData.location,
-        birth_date: profileData.birthDate || undefined,
+        birth_date: cleanBirthDate || '',
         slug_profile_name: `${profileData.firstName} ${profileData.lastName}`.trim() || undefined,
         avatar: profileData.avatar || undefined,
       });
       if (res.success) {
+        try {
+          const updatedUser = res.data?.user;
+          if (updatedUser) {
+            const rawStored = await AsyncStorage.getItem('user');
+            const prevStored = rawStored ? JSON.parse(rawStored) : {};
+            await AsyncStorage.setItem('user', JSON.stringify({ ...prevStored, ...updatedUser }));
+          }
+        } catch {
+          // ignore local cache update errors
+        }
         Alert.alert('Muvaffaqiyatli', 'Profil yangilandi');
         setOriginalProfileData({ ...profileData });
         setIsEditMode(false);
@@ -336,14 +384,25 @@ export default function SettingsScreen() {
   };
 
   const sectionTitleMap: Record<SectionKey, string> = {
-    menu: 'Sozlamalar',
-    profile: "Shaxsiy ma'lumotlar",
-    account: 'Hisob va Xavfsizlik',
-    devices: 'Ulangan qurilmalar',
-    notifications: 'Bildirishnoma sozlamalari',
-    privacy: 'Maxfiylik',
-    general: 'Til va mintaqa',
+    menu: t('settings.title'),
+    profile: t('settings.profileInfo'),
+    account: t('settings.account'),
+    devices: t('settings.devices'),
+    notifications: t('settings.notifications'),
+    privacy: t('settings.privacy'),
+    general: t('settings.languageRegion'),
   };
+
+  const currentLangOption =
+    LANGUAGE_OPTIONS.find((opt) => opt.code === language) || LANGUAGE_OPTIONS[0];
+  const roleLabel =
+    profileData.role === 'teacher'
+      ? "O'qituvchi"
+      : profileData.role === 'director'
+        ? 'Direktor'
+        : profileData.role === 'admin'
+          ? 'Administrator'
+          : "O'quvchi";
 
   const avatarUri = resolveAvatar(profileData.avatar);
   const displayFullName =
@@ -559,8 +618,9 @@ export default function SettingsScreen() {
                 {renderSettingNavRow({
                   icon: 'globe',
                   iconBg: '#14b8a6',
-                  title: 'Til va mintaqa',
-                  subtitle: `${settings.language} • ${settings.currency}`,
+                  title: t('settings.languageRegion'),
+                  subtitle: `${currentLangOption.nativeLabel} • ${settings.currency}`,
+                  badge: currentLangOption.short,
                   onPress: () => setSection('general'),
                   isLast: true,
                 })}
@@ -605,12 +665,10 @@ export default function SettingsScreen() {
 
             <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border, padding: 14, gap: 12 }]}>
               {[
-                { label: 'Ism *', key: 'firstName', placeholder: 'Ismingiz' },
-                { label: 'Familiya *', key: 'lastName', placeholder: 'Familiyangiz' },
-                { label: 'Slug (username) *', key: 'slug', placeholder: 'username', isSlug: true },
-                { label: 'Email *', key: 'email', placeholder: 'email@example.com' },
-                { label: 'Telefon', key: 'phone', placeholder: '+998...' },
-                { label: 'Joylashuv', key: 'location', placeholder: 'Shahar / Viloyat' },
+                { label: `${t('settings.firstName')} *`, key: 'firstName', placeholder: 'Ismingiz' },
+                { label: `${t('settings.lastName')} *`, key: 'lastName', placeholder: 'Familiyangiz' },
+                { label: `${t('settings.username')} *`, key: 'slug', placeholder: 'username', isSlug: true },
+                { label: `${t('settings.email')} *`, key: 'email', placeholder: 'email@example.com' },
               ].map((field) => (
                 <View key={field.key} style={styles.fieldBlock}>
                   <Text style={[styles.fieldLabel, { color: theme.secondaryText }]}>{field.label}</Text>
@@ -642,6 +700,81 @@ export default function SettingsScreen() {
                   )}
                 </View>
               ))}
+
+              {/* Phone with Country Code Selector */}
+              <View style={styles.fieldBlock}>
+                <Text style={[styles.fieldLabel, { color: theme.secondaryText }]}>{t('settings.phone')}</Text>
+                {isEditMode ? (
+                  <View style={styles.phoneInputRow}>
+                    <TouchableOpacity
+                      onPress={() => setCountryModalOpen(true)}
+                      style={[
+                        styles.countryBtn,
+                        { backgroundColor: theme.inputBackground, borderColor: theme.border },
+                      ]}
+                    >
+                      <Text style={[styles.countryBtnText, { color: theme.text }]}>{countryCode}</Text>
+                      <Feather name="chevron-down" size={14} color={theme.secondaryText} />
+                    </TouchableOpacity>
+                    <TextInput
+                      value={profileData.phone}
+                      onChangeText={(txt) => setProfileData((p) => ({ ...p, phone: txt }))}
+                      placeholder="90 123 45 67"
+                      keyboardType="phone-pad"
+                      placeholderTextColor={theme.placeholderText}
+                      style={[
+                        styles.fieldInput,
+                        { flex: 1, backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.inputText },
+                      ]}
+                    />
+                  </View>
+                ) : (
+                  <View style={[styles.fieldReadOnly, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <Text style={[styles.fieldValueText, { color: theme.text }]}>
+                      {profileData.phone ? `${countryCode} ${profileData.phone}` : '—'}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Birth Date + Location + Account Role */}
+              {[
+                { label: `${t('settings.birthDate')} (YYYY-OO-KK)`, key: 'birthDate', placeholder: '2000-01-15' },
+                { label: t('settings.location'), key: 'location', placeholder: 'Toshkent sh' },
+              ].map((field) => (
+                <View key={field.key} style={styles.fieldBlock}>
+                  <Text style={[styles.fieldLabel, { color: theme.secondaryText }]}>{field.label}</Text>
+                  {isEditMode ? (
+                    <TextInput
+                      value={(profileData as any)[field.key]}
+                      onChangeText={(txt) => setProfileData((p) => ({ ...p, [field.key]: txt }))}
+                      placeholder={field.placeholder}
+                      placeholderTextColor={theme.placeholderText}
+                      style={[
+                        styles.fieldInput,
+                        { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.inputText },
+                      ]}
+                    />
+                  ) : (
+                    <View style={[styles.fieldReadOnly, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Text style={[styles.fieldValueText, { color: theme.text }]}>
+                        {(profileData as any)[field.key] || '—'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+
+              <View style={styles.fieldBlock}>
+                <Text style={[styles.fieldLabel, { color: theme.secondaryText }]}>{t('settings.role')}</Text>
+                <View style={[styles.fieldReadOnly, { backgroundColor: theme.background, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+                  <Text style={[styles.fieldValueText, { color: theme.text }]}>{roleLabel}</Text>
+                  <View style={styles.roleStatusPill}>
+                    <Feather name="shield" size={12} color="#10b981" />
+                    <Text style={styles.roleStatusPillText}>Tasdiqlangan</Text>
+                  </View>
+                </View>
+              </View>
             </View>
 
             {isEditMode && (
@@ -822,27 +955,105 @@ export default function SettingsScreen() {
 
         {/* SUB-SECTION: GENERAL */}
         {section === 'general' && (
-          <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            {[
-              { label: 'Ilova tili', val: settings.language },
-              { label: 'Vaqt zonasi', val: settings.timezone },
-              { label: 'Valyuta', val: settings.currency },
-              { label: 'Sana formati', val: settings.dateFormat },
-            ].map((row, idx, arr) => (
-              <View
-                key={row.label}
-                style={[
-                  styles.groupRow,
-                  idx < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
-                ]}
-              >
-                <Text style={[styles.rowTitle, { color: theme.text }]}>{row.label}</Text>
-                <Text style={[styles.rowSub, { color: theme.primary, fontWeight: '700' }]}>{row.val}</Text>
-              </View>
-            ))}
+          <View style={{ gap: 16 }}>
+            <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border, padding: 14, gap: 10 }]}>
+              <Text style={[styles.subCardHeading, { color: theme.text }]}>{t('settings.appLanguage')}</Text>
+              <Text style={[styles.rowSub, { color: theme.secondaryText, marginBottom: 4 }]}>
+                Platforma interfeysi va kontent tili avtomatik yangilanadi
+              </Text>
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const active = language === opt.code;
+                return (
+                  <TouchableOpacity
+                    key={opt.code}
+                    activeOpacity={0.85}
+                    onPress={async () => {
+                      await setLanguage(opt.code as AppLanguage);
+                    }}
+                    style={[
+                      styles.langOptionRow,
+                      {
+                        borderColor: active ? '#10b981' : theme.border,
+                        backgroundColor: active ? 'rgba(16, 185, 129, 0.14)' : theme.background,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.langCodeBadge, { backgroundColor: active ? '#10b981' : 'rgba(148,163,184,0.16)' }]}>
+                      <Text style={[styles.langCodeText, { color: active ? '#fff' : theme.text }]}>{opt.short}</Text>
+                    </View>
+                    <Text style={[styles.langNativeLabel, { color: active ? '#10b981' : theme.text }]}>
+                      {opt.nativeLabel}
+                    </Text>
+                    {active && <Feather name="check-circle" size={18} color="#10b981" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={[styles.groupCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              {[
+                { label: t('settings.appLanguage'), val: currentLangOption.nativeLabel },
+                { label: 'Vaqt zonasi', val: settings.timezone },
+                { label: 'Valyuta', val: settings.currency },
+                { label: 'Sana formati', val: settings.dateFormat },
+              ].map((row, idx, arr) => (
+                <View
+                  key={row.label}
+                  style={[
+                    styles.groupRow,
+                    idx < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+                  ]}
+                >
+                  <Text style={[styles.rowTitle, { color: theme.text }]}>{row.label}</Text>
+                  <Text style={[styles.rowSub, { color: theme.primary, fontWeight: '700' }]}>{row.val}</Text>
+                </View>
+              ))}
+            </View>
           </View>
         )}
       </ScrollView>
+
+      {/* Country Code Picker Modal */}
+      <Modal
+        animationType="fade"
+        transparent
+        visible={countryModalOpen}
+        onRequestClose={() => setCountryModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: theme.cardBackground, borderColor: theme.border, alignItems: 'stretch' }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={[styles.modalTitle, { color: theme.text, marginBottom: 0, textAlign: 'left' }]}>Davlat kodi</Text>
+              <TouchableOpacity onPress={() => setCountryModalOpen(false)}>
+                <Feather name="x" size={20} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+            {COUNTRY_CODES.map((c) => {
+              const selected = countryCode === c.code;
+              return (
+                <TouchableOpacity
+                  key={c.code}
+                  onPress={() => {
+                    setCountryCode(c.code);
+                    setCountryModalOpen(false);
+                  }}
+                  style={[
+                    styles.langOptionRow,
+                    {
+                      borderColor: selected ? '#10b981' : theme.border,
+                      backgroundColor: selected ? 'rgba(16,185,129,0.14)' : theme.background,
+                      marginBottom: 8,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.langNativeLabel, { color: selected ? '#10b981' : theme.text }]}>{c.label}</Text>
+                  <Text style={{ color: selected ? '#10b981' : theme.secondaryText, fontWeight: '800' }}>{c.code}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
 
       {/* Logout Confirm Modal */}
       <Modal
@@ -1104,4 +1315,58 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalBtnText: { fontSize: 14, fontWeight: '700' },
+  phoneInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  countryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    height: 46,
+  },
+  countryBtnText: { fontSize: 13.5, fontWeight: '800' },
+  roleStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  roleStatusPillText: {
+    color: '#10b981',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  langOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 13,
+    borderWidth: 1,
+  },
+  langCodeBadge: {
+    width: 34,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langCodeText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  langNativeLabel: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '700',
+  },
 });

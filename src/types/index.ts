@@ -202,6 +202,7 @@ export type RootStackParamList = {
   CategoryDetail: { categoryId?: string } | undefined;
   PodcastDetail: { slug: string; podcast?: unknown } | undefined;
   StudentOverview: undefined;
+  Activity: undefined;
   Skills: undefined;
   Leaderboard: undefined;
   Achievements: undefined;

@@ -61,6 +61,11 @@ export default function SubmissionDetailScreen({ navigation, route }: any) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadDetail = useCallback(async () => {
+    if (item?.source === 'classroom') {
+      setDetail(item);
+      setLoading(false);
+      return;
+    }
     if (!submissionId) {
       setLoading(false);
       setErrorMsg("Vazifa ID si topilmadi.");
@@ -79,7 +84,7 @@ export default function SubmissionDetailScreen({ navigation, route }: any) {
     } finally {
       setLoading(false);
     }
-  }, [submissionId]);
+  }, [submissionId, item]);
 
   useEffect(() => {
     loadDetail();
@@ -194,12 +199,18 @@ export default function SubmissionDetailScreen({ navigation, route }: any) {
           {/* Assignment Details */}
           <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <View style={styles.sectionTitleRow}>
-              <Feather name="file-text" size={18} color={theme.primary} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Vazifa sharti</Text>
+              <Ionicons
+                name={detail?.source === 'classroom' ? 'school-outline' : 'play-circle-outline'}
+                size={18}
+                color={detail?.source === 'classroom' ? '#0ea5e9' : theme.primary}
+              />
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {detail?.source === 'classroom' ? 'Sinfxona (Classroom) vazifasi' : 'Video darslik vazifasi'}
+              </Text>
             </View>
 
             <Text style={[styles.assignmentTitle, { color: theme.text }]}>
-              {detail?.assignment?.title || 'Vazifa'}
+              {detail?.assignment?.title || detail?.resolvedTitle || 'Vazifa'}
             </Text>
 
             {Boolean(detail?.assignment?.description) && (

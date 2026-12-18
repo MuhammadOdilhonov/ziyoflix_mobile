@@ -23,6 +23,7 @@ import PodcastDetailScreen from '../screens/podcasts/PodcastDetailScreen';
 import TutorialsScreen from '../screens/tutorials/TutorialsScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import StudentOverviewScreen from '../screens/profile/StudentOverviewScreen';
+import ActivityScreen from '../screens/profile/ActivityScreen';
 import SkillsScreen from '../screens/profile/SkillsScreen';
 import LeaderboardScreen from '../screens/profile/LeaderboardScreen';
 import AchievementsScreen from '../screens/profile/AchievementsScreen';
@@ -69,6 +70,7 @@ import ClassworkDetailScreen from '../screens/classroom/ClassworkDetailScreen';
 import ViewFileScreen from '../screens/classroom/ViewFileScreen';
 import StudentClassroomDetailScreen from '../screens/classroom/StudentClassroomDetailScreen';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import type { RootStackParamList, MainTabsParamList } from '../types';
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
@@ -78,6 +80,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function Tabs() {
   const { theme, isDarkMode } = useTheme();
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
 
   const iconMap: Record<string, FeatherName> = {
@@ -140,12 +143,12 @@ function Tabs() {
         ),
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Asosiy' }} />
-      <Tab.Screen name="Reels" component={ReelsScreen} options={{ headerShown: false, title: 'Reels' }} />
-      <Tab.Screen name="Podcasts" component={PodcastsScreen} options={{ title: 'Podkast' }} />
-      <Tab.Screen name="Course" component={TutorialsScreen} options={{ title: 'Kurslar' }} />
-      <Tab.Screen name="Classroom" component={ClassroomHomeScreen} options={{ headerShown: false, title: 'Sinflar' }} />
-      <Tab.Screen name="Channels" component={ChannelsScreen} options={{ title: 'Kanallar' }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: t('tabs.home') }} />
+      <Tab.Screen name="Reels" component={ReelsScreen} options={{ headerShown: false, title: t('tabs.reels') }} />
+      <Tab.Screen name="Podcasts" component={PodcastsScreen} options={{ title: t('tabs.podcasts') }} />
+      <Tab.Screen name="Course" component={TutorialsScreen} options={{ title: t('tabs.courses') }} />
+      <Tab.Screen name="Classroom" component={ClassroomHomeScreen} options={{ headerShown: false, title: t('tabs.classroom') }} />
+      <Tab.Screen name="Channels" component={ChannelsScreen} options={{ title: t('tabs.channels') }} />
     </Tab.Navigator>
   );
 }
@@ -157,6 +160,7 @@ interface RootNavigationProps {
 
 export default function RootNavigation({ navigationRef, onStateChange }: RootNavigationProps) {
   const { theme, isDarkMode } = useTheme();
+  const { t } = useLanguage();
 
   const navigationTheme = {
     dark: isDarkMode,
@@ -206,8 +210,9 @@ export default function RootNavigation({ navigationRef, onStateChange }: RootNav
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="Search" component={SearchScreen} />
-        <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile.title') }} />
         <Stack.Screen name="StudentOverview" component={StudentOverviewScreen} />
+        <Stack.Screen name="Activity" component={ActivityScreen} />
         <Stack.Screen name="Skills" component={SkillsScreen} />
         <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
         <Stack.Screen name="Achievements" component={AchievementsScreen} />

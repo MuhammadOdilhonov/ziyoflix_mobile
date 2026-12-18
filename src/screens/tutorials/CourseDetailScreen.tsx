@@ -361,6 +361,19 @@ export default function CourseDetailScreen() {
     }
 
     const coverImageUri = resolveCourseImg(courseData.cover || courseData.thumbnail);
+    const thumbImageUri = resolveCourseImg(courseData.thumbnail || courseData.cover);
+    const levelLabel =
+        courseData.level === 'beginner'
+            ? "Boshlang'ich"
+            : courseData.level === 'intermediate'
+              ? "O'rta"
+              : 'Yuqori';
+    const levelColor =
+        courseData.level === 'beginner'
+            ? '#10b981'
+            : courseData.level === 'intermediate'
+              ? '#f59e0b'
+              : '#ef4444';
 
     return (
         <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
@@ -404,95 +417,167 @@ export default function CourseDetailScreen() {
                 scrollEventThrottle={16}
                 ListHeaderComponent={(
                     <>
-                        {/* Pure Media / Animated GIF Banner — Zero overlapping clutter */}
-                        <View style={[styles.mediaBannerCard, { borderColor: theme.border }]}>
+                        {/* Web-Match Hero Banner: Full Cover Backdrop + Small Thumbnail Card + Compact Metadata */}
+                        <View style={[styles.webHeroCard, { borderColor: theme.border }]}>
                             {coverImageUri ? (
                                 <ExpoImage
                                     source={{ uri: coverImageUri }}
-                                    style={styles.mediaBannerImg}
+                                    style={styles.webHeroBgImg}
                                     contentFit="cover"
                                     autoplay
                                 />
                             ) : (
-                                <LinearGradient colors={['#065f46', '#0f172a']} style={styles.mediaBannerImg} />
+                                <LinearGradient colors={['#064e3b', '#0f172a']} style={styles.webHeroBgImg} />
                             )}
+                            <LinearGradient
+                                colors={['rgba(2, 6, 23, 0.56)', 'rgba(2, 6, 23, 0.78)', 'rgba(2, 6, 23, 0.94)']}
+                                style={styles.webHeroScrim}
+                            >
+                                <View style={styles.webHeroContentRow}>
+                                    {/* Left Small Card Image + Medium Purchased Status */}
+                                    <View style={styles.webHeroLeftCol}>
+                                        <View style={styles.webThumbFrame}>
+                                            {thumbImageUri ? (
+                                                <ExpoImage
+                                                    source={{ uri: thumbImageUri }}
+                                                    style={styles.webThumbImg}
+                                                    contentFit="cover"
+                                                    autoplay
+                                                />
+                                            ) : (
+                                                <LinearGradient colors={['#0f172a', '#1e293b']} style={styles.webThumbImg} />
+                                            )}
+                                        </View>
 
-                            <View style={styles.mediaCornerOverlay}>
-                                {courseData.is_purchased ? (
-                                    <View style={styles.bannerPurchasedBadge}>
-                                        <Feather name="check-circle" size={12} color="#fff" />
-                                        <Text style={styles.levelBadgeText}>Sotib olingan</Text>
+                                        {courseData.is_purchased ? (
+                                            <View style={styles.mediumStatusPill}>
+                                                <Feather name="check-circle" size={11} color="#34d399" />
+                                                <Text style={styles.mediumStatusText} numberOfLines={1}>Sotib olingan</Text>
+                                            </View>
+                                        ) : (
+                                            <View style={[styles.mediumStatusPill, { backgroundColor: 'rgba(51, 65, 85, 0.72)', borderColor: `${levelColor}88` }]}>
+                                                <View style={[styles.statusDot, { backgroundColor: levelColor }]} />
+                                                <Text style={[styles.mediumStatusText, { color: '#e2e8f0' }]} numberOfLines={1}>
+                                                    {levelLabel}
+                                                </Text>
+                                            </View>
+                                        )}
                                     </View>
-                                ) : <View />}
 
-                                <View style={[styles.levelBadge, { backgroundColor: courseData.level === 'beginner' ? '#10b981' : courseData.level === 'intermediate' ? '#f59e0b' : '#ef4444' }]}>
-                                    <Text style={styles.levelBadgeText}>{courseData.level === 'beginner' ? "Boshlang'ich" : courseData.level === 'intermediate' ? "O'rta" : 'Yuqori'}</Text>
+                                    {/* Right Compact Course Details & Minimal Stat Pills */}
+                                    <View style={styles.webHeroRightCol}>
+                                        <View style={styles.heroCrumbRow}>
+                                            <Text style={styles.heroCrumbText} numberOfLines={1}>
+                                                Kurslar › {courseData.categories?.[0] || 'Video darslik'}
+                                            </Text>
+                                        </View>
+
+                                        <Text style={styles.webHeroTitle} numberOfLines={2}>
+                                            {courseData.display_title || courseData.title}
+                                        </Text>
+
+                                        {/* Compact Rating + Level */}
+                                        <View style={styles.heroMetaCompactRow}>
+                                            <View style={styles.heroRatingChip}>
+                                                <Feather name="star" size={11} color="#facc15" />
+                                                <Text style={styles.heroRatingText}>
+                                                    {courseData.rating_avg || '0.0'} ({courseData.rating_count || 0})
+                                                </Text>
+                                            </View>
+                                            {courseData.is_purchased && (
+                                                <View style={[styles.heroMiniBadge, { backgroundColor: `${levelColor}28`, borderColor: `${levelColor}66` }]}>
+                                                    <Text style={[styles.heroMiniBadgeText, { color: '#f8fafc' }]}>{levelLabel}</Text>
+                                                </View>
+                                            )}
+                                        </View>
+
+                                        {/* Minimalist Icon + Text Stat Chips */}
+                                        <View style={styles.heroStatsWrap}>
+                                            <View style={styles.heroMiniStat}>
+                                                <Feather name="book-open" size={11} color="#38bdf8" />
+                                                <Text style={styles.heroMiniStatText}>
+                                                    {courseData.videos_count || courseData.lessons_count || progress?.total_videos || videos.length || 0} dars
+                                                </Text>
+                                            </View>
+
+                                            <View style={styles.heroMiniStat}>
+                                                <Feather name="users" size={11} color="#10b981" />
+                                                <Text style={styles.heroMiniStatText}>
+                                                    {courseData.students_count || 0} o'quvchi
+                                                </Text>
+                                            </View>
+
+                                            <TouchableOpacity
+                                                onPress={() => setCourseCommentsOpen(true)}
+                                                style={[styles.heroMiniStat, { borderColor: 'rgba(16,185,129,0.4)' }]}
+                                            >
+                                                <Feather name="message-circle" size={11} color="#34d399" />
+                                                <Text style={[styles.heroMiniStatText, { color: '#6ee7b7' }]}>
+                                                    {courseCommentsCount} sharh
+                                                </Text>
+                                            </TouchableOpacity>
+
+                                            {courseData.certificate_available && (
+                                                <View style={styles.heroMiniStat}>
+                                                    <Feather name="award" size={11} color="#facc15" />
+                                                    <Text style={styles.heroMiniStatText}>Sertifikat</Text>
+                                                </View>
+                                            )}
+                                        </View>
+                                    </View>
                                 </View>
-                            </View>
+                            </LinearGradient>
                         </View>
 
-                        {/* Clean Course Header Details Placed BELOW the Banner */}
+                        {/* Below Hero: Gray-Track / Green-Fill Progress Bar + Purchase CTA + Channel Card */}
                         <View style={styles.courseInfoSection}>
-                            <View style={styles.breadcrumbRow}>
-                                <Text style={[styles.breadcrumbLabel, { color: theme.secondaryText }]}>Kurslar</Text>
-                                <Feather name="chevron-right" size={13} color={theme.secondaryText} />
-                                <Text style={[styles.breadcrumbLabel, { color: theme.primary }]} numberOfLines={1}>
-                                    {courseData.categories?.[0] || 'Kategoriya'}
-                                </Text>
-                            </View>
-
-                            <Text style={[styles.courseTitleMain, { color: theme.text }]}>
-                                {courseData.title}
-                            </Text>
-
-                            <View style={styles.infoChipsWrap}>
-                                <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                                    <Feather name="book" size={12} color="#38bdf8" />
-                                    <Text style={[styles.infoChipText, { color: theme.text }]}>
-                                        {courseData.lessons_count || progress?.total_videos || videos.length || 0} dars
-                                    </Text>
-                                </View>
-
-                                <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                                    <Feather name="users" size={12} color="#10b981" />
-                                    <Text style={[styles.infoChipText, { color: theme.text }]}>
-                                        {courseData.students_count || 0} o'quvchi
-                                    </Text>
-                                </View>
-
-                                <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                                    <Feather name="star" size={12} color="#facc15" />
-                                    <Text style={[styles.infoChipText, { color: theme.text }]}>
-                                        {courseData.rating_avg || '0.0'} ({courseData.rating_count || 0})
-                                    </Text>
-                                </View>
-
-                                <TouchableOpacity
-                                    activeOpacity={0.8}
-                                    onPress={() => setCourseCommentsOpen(true)}
-                                    style={[styles.infoChipPill, { backgroundColor: 'rgba(16, 185, 129, 0.14)', borderColor: 'rgba(16, 185, 129, 0.45)' }]}
-                                >
-                                    <Feather name="message-circle" size={12} color="#10b981" />
-                                    <Text style={[styles.infoChipText, { color: '#10b981' }]}>
-                                        {courseCommentsCount} sharh
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {courseData.certificate_available && (
-                                    <View style={[styles.infoChipPill, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                                        <Feather name="award" size={12} color="#facc15" />
-                                        <Text style={[styles.infoChipText, { color: theme.text }]}>Sertifikat</Text>
+                            {courseData.is_purchased || courseData.is_free ? (
+                                <View style={[styles.slimProgressCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                                    <View style={styles.slimProgressHeader}>
+                                        <Text style={[styles.slimProgressTitle, { color: theme.text }]}>
+                                            {progress?.percent || 0}% tugallangan ({progress?.completed_videos || 0}/{progress?.total_videos || 0} dars)
+                                        </Text>
+                                        <Text style={[styles.slimProgressHint, { color: '#10b981' }]}>Faol</Text>
                                     </View>
-                                )}
-                            </View>
+                                    <View style={styles.grayProgressTrack}>
+                                        <View style={[styles.greenProgressFill, { width: `${Math.min(100, progress?.percent || 0)}%` }]} />
+                                    </View>
+                                </View>
+                            ) : (
+                                <View style={[styles.cleanPurchaseBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                                    <View style={styles.purchaseHeaderRow}>
+                                        <Text style={[styles.cleanCardTitle, { color: theme.text }]}>Kursga kirish</Text>
+                                        <Text style={[styles.priceHighlight, { color: '#10b981' }]}>
+                                            {courseData.price && courseData.price !== '0' ? `${Number(courseData.price).toLocaleString()} FixCoin` : 'Bepul'}
+                                        </Text>
+                                    </View>
+                                    {courseData.purchase_scope === 'course' ? (
+                                        <TouchableOpacity style={styles.purchaseBtn} onPress={handlePurchase}>
+                                            <Text style={styles.purchaseBtnText}>
+                                                {courseData.price && courseData.price !== '0'
+                                                    ? `Butun kursni sotib olish - ${Number(courseData.price).toLocaleString()} FixCoin`
+                                                    : 'Bepul kursni boshlash'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ) : (
+                                        <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]}>
+                                            Oylik sotib olish uchun pastdagi oylardan birini tanlang
+                                        </Text>
+                                    )}
+                                </View>
+                            )}
 
-                            {/* Author Card */}
+                            {/* Teacher Channel Card Placed Cleanly Below Hero */}
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 style={[styles.cleanCardBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
                                 onPress={() => courseData.channel_info && navigation.navigate('ChannelProfile', { channel: courseData.channel_info })}
                             >
-                                <Image source={{ uri: resolveCourseImg(courseData.channel_info?.avatar) }} style={styles.teacherAvatar} />
+                                <ExpoImage
+                                    source={{ uri: resolveCourseImg(courseData.channel_info?.avatar) }}
+                                    style={styles.teacherAvatar}
+                                    contentFit="cover"
+                                />
                                 <View style={{ flex: 1 }}>
                                     <Text style={[styles.cleanCardTitle, { color: theme.text }]}>{courseData.channel_info?.title || "O'qituvchi"}</Text>
                                     <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]} numberOfLines={1}>
@@ -504,45 +589,6 @@ export default function CourseDetailScreen() {
                                     <Feather name="chevron-right" size={15} color="#38bdf8" />
                                 </View>
                             </TouchableOpacity>
-
-                            {/* Progress or Purchase Card */}
-                            <View style={[styles.cleanPurchaseBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                                {courseData.is_purchased || courseData.is_free ? (
-                                    <>
-                                        <Text style={[styles.cleanCardTitle, { color: theme.text }]}>
-                                            {progress.percent || 0}% tugallangan ({progress.completed_videos || 0}/{progress.total_videos || 0} dars)
-                                        </Text>
-                                        <View style={[styles.progressBarBg, { backgroundColor: theme.border }]}>
-                                            <View style={[styles.progressBarFill, { width: `${progress.percent || 0}%` }]} />
-                                        </View>
-                                        <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]}>
-                                            O'rganishni davom eting!
-                                        </Text>
-                                    </>
-                                ) : (
-                                    <>
-                                        <View style={styles.purchaseHeaderRow}>
-                                            <Text style={[styles.cleanCardTitle, { color: theme.text }]}>Kursni sotib oling</Text>
-                                            <Text style={[styles.priceHighlight, { color: '#10b981' }]}>
-                                                {courseData.price ? `${courseData.price} FixCoin` : 'Bepul'}
-                                            </Text>
-                                        </View>
-                                        {courseData.purchase_scope === 'course' ? (
-                                            <TouchableOpacity style={styles.purchaseBtn} onPress={handlePurchase}>
-                                                <Text style={styles.purchaseBtnText}>
-                                                    {courseData.price && courseData.price !== '0'
-                                                        ? `Butun kursni sotib olish - ${courseData.price} FixCoin`
-                                                        : 'Bepul kursni boshlash'}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        ) : (
-                                            <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]}>
-                                                Oylik sotib olish uchun pastdagi oylardan birini tanlang
-                                            </Text>
-                                        )}
-                                    </>
-                                )}
-                            </View>
                         </View>
 
                         {!!courseData.description && (
@@ -1158,37 +1204,167 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '800',
     },
-    mediaBannerCard: {
+    webHeroCard: {
         marginHorizontal: 16,
-        marginTop: 12,
-        height: 205,
+        marginTop: 10,
         borderRadius: 20,
         borderWidth: 1,
         overflow: 'hidden',
         backgroundColor: '#0f172a',
         position: 'relative',
     },
-    mediaBannerImg: {
+    webHeroBgImg: {
+        ...StyleSheet.absoluteFillObject,
+    },
+    webHeroScrim: {
+        padding: 14,
+    },
+    webHeroContentRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 12,
+    },
+    webHeroLeftCol: {
+        width: 96,
+        alignItems: 'center',
+        gap: 6,
+    },
+    webThumbFrame: {
+        width: 96,
+        height: 118,
+        borderRadius: 14,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.2)',
+        backgroundColor: '#0b1220',
+    },
+    webThumbImg: {
         width: '100%',
         height: '100%',
     },
-    mediaCornerOverlay: {
-        position: 'absolute',
-        top: 12,
-        left: 12,
-        right: 12,
+    mediumStatusPill: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        width: '100%',
+        paddingVertical: 5,
+        paddingHorizontal: 6,
+        borderRadius: 9,
+        backgroundColor: 'rgba(15, 118, 110, 0.32)',
+        borderWidth: 1,
+        borderColor: 'rgba(52, 211, 153, 0.45)',
+    },
+    mediumStatusText: {
+        color: '#a7f3d0',
+        fontSize: 10.5,
+        fontWeight: '800',
+    },
+    statusDot: {
+        width: 7,
+        height: 7,
+        borderRadius: 3.5,
+    },
+    webHeroRightCol: {
+        flex: 1,
+        gap: 6,
+    },
+    heroCrumbRow: {
+        flexDirection: 'row',
         alignItems: 'center',
     },
-    bannerPurchasedBadge: {
+    heroCrumbText: {
+        color: '#94a3b8',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    webHeroTitle: {
+        color: '#ffffff',
+        fontSize: 17.5,
+        fontWeight: '900',
+        lineHeight: 22.5,
+    },
+    heroMetaCompactRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 5,
-        backgroundColor: 'rgba(16, 185, 129, 0.94)',
-        paddingHorizontal: 10,
-        paddingVertical: 5,
+        flexWrap: 'wrap',
+        gap: 6,
+    },
+    heroRatingChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 8,
+    },
+    heroRatingText: {
+        color: '#f8fafc',
+        fontSize: 11.5,
+        fontWeight: '800',
+    },
+    heroMiniBadge: {
+        borderWidth: 1,
+        paddingHorizontal: 7,
+        paddingVertical: 2.5,
+        borderRadius: 8,
+    },
+    heroMiniBadgeText: {
+        fontSize: 10.5,
+        fontWeight: '700',
+    },
+    heroStatsWrap: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginTop: 2,
+    },
+    heroMiniStat: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: 'rgba(15, 23, 42, 0.68)',
+        borderWidth: 1,
+        borderColor: 'rgba(148, 163, 184, 0.22)',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+    },
+    heroMiniStatText: {
+        color: '#e2e8f0',
+        fontSize: 10.5,
+        fontWeight: '700',
+    },
+    slimProgressCard: {
+        padding: 12,
+        borderRadius: 14,
+        borderWidth: 1,
+        gap: 7,
+    },
+    slimProgressHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    slimProgressTitle: {
+        fontSize: 13,
+        fontWeight: '800',
+    },
+    slimProgressHint: {
+        fontSize: 11.5,
+        fontWeight: '800',
+    },
+    grayProgressTrack: {
+        height: 8,
         borderRadius: 999,
+        backgroundColor: 'rgba(148, 163, 184, 0.28)',
+        overflow: 'hidden',
+    },
+    greenProgressFill: {
+        height: '100%',
+        borderRadius: 999,
+        backgroundColor: '#10b981',
     },
     courseInfoSection: {
         paddingHorizontal: 16,

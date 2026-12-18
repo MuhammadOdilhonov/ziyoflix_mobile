@@ -23,13 +23,16 @@ import CompatVideo, { type VideoRef } from '../../components/video/CompatVideo';
 import {
   commentOnPodcast,
   getPodcast,
+  getPodcastComments,
   ratePodcast,
   resolvePodcastMedia,
   savePodcastProgress,
   setPodcastSaved,
   type Podcast,
+  type PodcastComment,
   type PodcastEpisode,
 } from '../../services/apiPodcasts';
+import { useAuth } from '../../context/AuthContext';
 import { recordWatchedSeconds, toggleLocalSavedPodcast } from '../../utils/dailyProgress';
 
 type PlayerMode = 'idle' | 'inline' | 'fullscreen' | 'mini';
@@ -43,6 +46,7 @@ function formatClock(sec: number): string {
 
 export default function PodcastDetailScreen() {
   const { theme, isDarkMode } = useTheme();
+  const { user } = useAuth();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const insets = useSafeAreaInsets();
@@ -63,6 +67,7 @@ export default function PodcastDetailScreen() {
   const [saved, setSaved] = useState(Boolean(initialPodcast?.saved));
   const [selectedRating, setSelectedRating] = useState(0);
   const [commentText, setCommentText] = useState('');
+  const [comments, setComments] = useState<PodcastComment[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<number>(1);
 
@@ -97,11 +102,14 @@ export default function PodcastDetailScreen() {
   useEffect(() => {
     if (!slug) return;
     let active = true;
-    getPodcast(slug)
-      .then((res) => {
-        if (!active || !res) return;
-        setPodcast(res);
-        setSaved(Boolean(res.saved));
+    Promise.all([getPodcast(slug), getPodcastComments(slug)])
+      .then(([res, commentList]) => {
+        if (!active) return;
+        if (res) {
+          setPodcast(res);
+          setSaved(Boolean(res.saved));
+        }
+        setComments(commentList || []);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -210,16 +218,37 @@ export default function PodcastDetailScreen() {
   };
 
   const handleCommentSubmit = async () => {
-    if (!commentText.trim() || submitting) return;
+    const clean = commentText.trim();
+    if (!clean || submitting) return;
     setSubmitting(true);
+    const localAuthor =
+      [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() ||
+      user?.username ||
+      'Siz';
     try {
-      await commentOnPodcast(slug, commentText.trim());
+      const created = await commentOnPodcast(slug, clean);
+      setComments((prev) => [
+        {
+          id: created?.id ?? `c-${Date.now()}`,
+          author_name: created?.author_name || localAuthor,
+          text: created?.text || clean,
+          created_at: created?.created_at || 'Hozirgina',
+        },
+        ...prev,
+      ]);
       setCommentText('');
-      Alert.alert('Yuborildi', 'Izohingiz qabul qilindi.');
     } catch {
       if (podcast && podcast.id < 0) {
+        setComments((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            author_name: localAuthor,
+            text: clean,
+            created_at: 'Hozirgina',
+          },
+          ...prev,
+        ]);
         setCommentText('');
-        Alert.alert('Namuna', 'Namuna izoh qabul qilindi.');
       } else {
         Alert.alert('Xatolik', 'Izoh yuborish uchun tizimga kiring.');
       }
@@ -489,9 +518,16 @@ export default function PodcastDetailScreen() {
             </View>
           )}
 
-          {/* Rating */}
+          {/* Rating & Modern Comments Section */}
           <View style={[styles.sectionCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Podkastni baholang</Text>
+            <View style={styles.ratingHeaderRow}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Baholash</Text>
+              {selectedRating > 0 && (
+                <Text style={[styles.ratingSelectedTag, { color: '#facc15' }]}>
+                  {selectedRating} / 5 ★
+                </Text>
+              )}
+            </View>
             <View style={styles.starsRow}>
               {[1, 2, 3, 4, 5].map((star) => (
                 <TouchableOpacity
@@ -500,42 +536,108 @@ export default function PodcastDetailScreen() {
                   style={[
                     styles.starBtn,
                     {
-                      backgroundColor: selectedRating >= star ? 'rgba(250,204,21,0.18)' : theme.background,
+                      backgroundColor: selectedRating >= star ? 'rgba(250,204,21,0.16)' : theme.background,
                       borderColor: selectedRating >= star ? '#facc15' : theme.border,
                     },
                   ]}
                 >
-                  <Feather name="star" size={18} color={selectedRating >= star ? '#facc15' : theme.secondaryText} />
+                  <Feather name="star" size={17} color={selectedRating >= star ? '#facc15' : theme.secondaryText} />
                 </TouchableOpacity>
               ))}
             </View>
           </View>
 
-          {/* Comments */}
           <View style={[styles.sectionCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Izoh qoldirish</Text>
-            <TextInput
-              value={commentText}
-              onChangeText={setCommentText}
-              placeholder="Fikringizni yozing..."
-              placeholderTextColor={theme.placeholderText}
-              multiline
-              style={[
-                styles.commentInput,
-                { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.inputText },
-              ]}
-            />
-            <TouchableOpacity
-              onPress={handleCommentSubmit}
-              disabled={submitting || !commentText.trim()}
-              style={[
-                styles.primaryBtn,
-                { backgroundColor: theme.primary, alignSelf: 'flex-end', paddingHorizontal: 16, opacity: commentText.trim() ? 1 : 0.5 },
-              ]}
-            >
-              <Feather name="send" size={14} color="#fff" />
-              <Text style={styles.primaryBtnText}>{submitting ? 'Yuborilmoqda...' : 'Yuborish'}</Text>
-            </TouchableOpacity>
+            <View style={styles.commentsHeaderRow}>
+              <View style={styles.commentsTitleWrap}>
+                <Feather name="message-circle" size={17} color="#10b981" />
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                  Izohlar ({comments.length})
+                </Text>
+              </View>
+            </View>
+
+            {/* Sleek Inline Pill Composer */}
+            <View style={[styles.composerRow, { backgroundColor: theme.background, borderColor: theme.border }]}>
+              <View style={styles.composerAvatar}>
+                <Text style={styles.composerAvatarLetter}>
+                  {(user?.first_name?.[0] || user?.username?.[0] || 'Z').toUpperCase()}
+                </Text>
+              </View>
+              <TextInput
+                value={commentText}
+                onChangeText={setCommentText}
+                placeholder="Fikringizni yozing..."
+                placeholderTextColor={theme.placeholderText}
+                multiline
+                maxLength={500}
+                style={[styles.commentPillInput, { color: theme.inputText }]}
+              />
+              <TouchableOpacity
+                onPress={handleCommentSubmit}
+                disabled={submitting || !commentText.trim()}
+                style={[
+                  styles.sendCircleBtn,
+                  {
+                    backgroundColor: commentText.trim() ? '#10b981' : 'rgba(148,163,184,0.22)',
+                  },
+                ]}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Feather
+                    name="send"
+                    size={16}
+                    color={commentText.trim() ? '#fff' : theme.secondaryText}
+                  />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {/* Comments List */}
+            {comments.length > 0 ? (
+              <View style={styles.commentsListWrap}>
+                {comments.map((c, idx) => {
+                  const initials = (c.author_name || 'F').trim()[0]?.toUpperCase() || 'F';
+                  return (
+                    <View
+                      key={String(c.id)}
+                      style={[
+                        styles.commentItemRow,
+                        idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                      ]}
+                    >
+                      <View style={styles.commentAuthorAvatar}>
+                        <Text style={styles.commentAuthorAvatarText}>{initials}</Text>
+                      </View>
+                      <View style={styles.commentBodyCol}>
+                        <View style={styles.commentMetaTop}>
+                          <Text style={[styles.commentAuthorName, { color: theme.text }]} numberOfLines={1}>
+                            {c.author_name}
+                          </Text>
+                          {!!c.created_at && (
+                            <Text style={[styles.commentTime, { color: theme.secondaryText }]}>
+                              {c.created_at}
+                            </Text>
+                          )}
+                        </View>
+                        <Text style={[styles.commentBodyText, { color: theme.text }]}>
+                          {c.text}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={styles.emptyCommentsRow}>
+                <Feather name="message-square" size={16} color={theme.secondaryText} />
+                <Text style={[styles.emptyCommentsText, { color: theme.secondaryText }]}>
+                  Hozircha izohlar yo'q. Birinchi bo'lib fikr bildiring!
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -831,10 +933,106 @@ const styles = StyleSheet.create({
   epTitle: { fontSize: 14, fontWeight: '700' },
   epMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   epMeta: { fontSize: 12, fontWeight: '600' },
-  sectionCard: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 10 },
+  sectionCard: { padding: 14, borderRadius: 18, borderWidth: 1, gap: 12 },
+  ratingHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ratingSelectedTag: { fontSize: 13, fontWeight: '800' },
   starsRow: { flexDirection: 'row', gap: 8 },
   starBtn: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
-  commentInput: { borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 80, textAlignVertical: 'top', fontSize: 14 },
+  commentsHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  commentsTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  composerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 24,
+    borderWidth: 1,
+  },
+  composerAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  composerAvatarLetter: {
+    color: '#10b981',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  commentPillInput: {
+    flex: 1,
+    minHeight: 34,
+    maxHeight: 96,
+    fontSize: 14,
+    paddingVertical: 4,
+  },
+  sendCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  commentsListWrap: {
+    marginTop: 2,
+  },
+  commentItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 11,
+  },
+  commentAuthorAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(56, 189, 248, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  commentAuthorAvatarText: {
+    color: '#38bdf8',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  commentBodyCol: {
+    flex: 1,
+    gap: 3,
+  },
+  commentMetaTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  commentAuthorName: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    flex: 1,
+  },
+  commentTime: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  commentBodyText: {
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  emptyCommentsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  emptyCommentsText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
   emptyTitle: { fontSize: 18, fontWeight: '800', marginTop: 12 },
 
   // Landscape Fullscreen Modal

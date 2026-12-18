@@ -58,4 +58,17 @@ export const getCourseVideos = async ({ courseSlug, courseTypeSlug, next } = {})
   }
 }
 
-export default { getCourseCategories, getCoursesByCategory, getCourseDetail, getCourseTypes, getCourseVideos }
+// 6) Languages for course filtering
+export const getLanguages = async () => {
+  try {
+    const { data } = await apiService.get(`/languages/`)
+    if (Array.isArray(data)) return data
+    if (Array.isArray(data?.results)) return data.results
+    return []
+  } catch (err) {
+    console.warn("getLanguages error", err)
+    return []
+  }
+}
+
+export default { getCourseCategories, getCoursesByCategory, getCourseDetail, getCourseTypes, getCourseVideos, getLanguages }

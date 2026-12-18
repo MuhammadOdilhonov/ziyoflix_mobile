@@ -1,12 +1,21 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, TextInput, RefreshControl, Image } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getCourseCategories } from '../../services/apiCourses';
+import { BaseUrlReels } from '../../services/apiService';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+
+function resolveMediaUrl(url) {
+  if (!url) return undefined;
+  const s = String(url);
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  return `${BaseUrlReels}${s.startsWith('/') ? '' : '/'}${s}`;
+}
 
 export default function TutorialsScreen() {
   const { theme } = useTheme();
@@ -24,7 +33,7 @@ export default function TutorialsScreen() {
       const categoriesData = await getCourseCategories();
       setCategories(categoriesData);
     } catch (error) {
-      console.error('Error loading categories:', error);
+      console.warn('Error loading categories:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -83,41 +92,46 @@ export default function TutorialsScreen() {
         data={loading ? [] : filtered}
         keyExtractor={(i) => i.id.toString()}
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 112 }}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => navigation.navigate('CategoryDetail', { category: item })}
-            style={styles.catCard}
-          >
-            <ImageBackground
-              source={{ uri: item.category_img || item.category_banner }}
-              style={styles.catImg}
-              imageStyle={{ borderRadius: 16 }}
+        renderItem={({ item }) => {
+          const mediaUri = resolveMediaUrl(item.category_img || item.category_banner);
+          return (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('CategoryDetail', { category: item })}
+              style={styles.catCard}
             >
-              <LinearGradient colors={["rgba(0,0,0,0.15)", "rgba(0,0,0,0.6)"]} style={styles.catOverlay} />
-              <View style={styles.catBody}>
-                <View style={styles.catHeader}>
-                  <Text style={[styles.catTitle, { color: '#e5e7eb' }]}>{item.name}</Text>
-                  <Feather name="chevron-right" color="#94a3b8" size={18} />
-                </View>
+              <View style={styles.catImg}>
+                {mediaUri ? (
+                  <ExpoImage
+                    source={{ uri: mediaUri }}
+                    style={styles.catImgFill}
+                    contentFit="cover"
+                    autoplay
+                  />
+                ) : null}
+                <LinearGradient colors={["rgba(0,0,0,0.12)", "rgba(0,0,0,0.72)"]} style={styles.catOverlay} />
+                <View style={styles.catBody}>
+                  <View style={styles.catHeader}>
+                    <Text style={[styles.catTitle, { color: '#e5e7eb' }]}>{item.display_name || item.name}</Text>
+                    <Feather name="chevron-right" color="#94a3b8" size={18} />
+                  </View>
 
-                <Text style={[styles.catDesc, { color: '#94a3b8' }]}>{item?.description
-                  ? item.description.length > 100
-                    ? item.description.slice(0, 100) + '...'
-                    : item.description
-                  : 'Tavsif mavjud emas'}</Text>
-                <View style={styles.catStatsRow}>
-                  <View style={styles.statRow}><Feather name="film" color="#93c5fd" size={14} /><Text style={[styles.statText, { color: '#cbd5e1' }]}>{item.course_count || 0} ta kurs</Text></View>
-                </View>
-                <View style={styles.catDivider} />
-                <View style={styles.catFooterRow}>
-                  <Text style={[styles.allLevels, { color: '#60a5fa' }]}>Barcha darajalar</Text>
-                  <View style={[styles.levelMeter, { backgroundColor: item.color || '#16a34a' }]} />
+                  <Text style={[styles.catDesc, { color: '#cbd5e1' }]} numberOfLines={2}>
+                    {item?.description || 'Tavsif mavjud emas'}
+                  </Text>
+                  <View style={styles.catStatsRow}>
+                    <View style={styles.statRow}><Feather name="film" color="#93c5fd" size={14} /><Text style={[styles.statText, { color: '#cbd5e1' }]}>{item.course_count || 0} ta kurs</Text></View>
+                  </View>
+                  <View style={styles.catDivider} />
+                  <View style={styles.catFooterRow}>
+                    <Text style={[styles.allLevels, { color: '#60a5fa' }]}>Barcha darajalar</Text>
+                    <View style={[styles.levelMeter, { backgroundColor: item.color || '#16a34a' }]} />
+                  </View>
                 </View>
               </View>
-            </ImageBackground>
-          </TouchableOpacity>
-        )}
+            </TouchableOpacity>
+          );
+        }}
         ListEmptyComponent={
           loading ? (
             <View style={styles.loadingContainer}>
@@ -125,7 +139,7 @@ export default function TutorialsScreen() {
             </View>
           ) : (
             <View style={styles.emptyContainer}>
-               <Image source={require('../../../assets/loading.gif')} style={styles.loadingGif} resizeMode="contain" />
+              <ExpoImage source={require('../../../assets/loading.gif')} style={styles.loadingGif} contentFit="contain" autoplay />
               <Text style={{ color: theme.secondaryText }}>Kategoriyalar topilmadi</Text>
             </View>
           )
@@ -143,8 +157,9 @@ const styles = StyleSheet.create({
   searchBox: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, height: 46, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, fontSize: 14 },
 
-  catCard: { borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(148,163,184,0.18)' },
-  catImg: { width: '100%', height: 250 },
+  catCard: { borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(148,163,184,0.18)', backgroundColor: '#0f172a' },
+  catImg: { width: '100%', height: 250, position: 'relative', borderRadius: 16, overflow: 'hidden' },
+  catImgFill: { ...StyleSheet.absoluteFillObject },
   catOverlay: { ...StyleSheet.absoluteFillObject, borderRadius: 16 },
   catBadge: { position: 'absolute', top: 10, left: 10, backgroundColor: '#d9f99d', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   catBadgeText: { color: '#052e16', fontWeight: '800', fontSize: 11 },

@@ -6,6 +6,7 @@ import axios, {
 } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BASE_URL, BASE_URL_REELS } from '../config';
+import { getCurrentAppLanguage, APP_LANGUAGE_STORAGE_KEY } from '../context/LanguageContext';
 
 // Mavjud servis fayllari shu nomlarni import qiladi — moslik uchun saqlaymiz.
 export const BaseUrl = BASE_URL;
@@ -40,15 +41,28 @@ apiService.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     try {
       config.headers = config.headers ?? {};
-      const [accessToken, deviceId] = await Promise.all([
+      const [accessToken, deviceId, storedLang] = await Promise.all([
         AsyncStorage.getItem('access'),
         getOrCreateHeaderDeviceId(),
+        AsyncStorage.getItem(APP_LANGUAGE_STORAGE_KEY),
       ]);
+      const activeLang =
+        storedLang === 'uz' || storedLang === 'ru' || storedLang === 'en'
+          ? storedLang
+          : getCurrentAppLanguage();
+
       if (accessToken) {
         config.headers['Authorization'] = `Bearer ${accessToken}`;
       }
       if (deviceId) {
         config.headers['X-Device-Id'] = deviceId;
+      }
+      if (activeLang) {
+        config.headers['Accept-Language'] = activeLang;
+        const method = (config.method || 'get').toLowerCase();
+        if (method === 'get') {
+          config.params = { lang: activeLang, ...(config.params || {}) };
+        }
       }
     } catch (error) {
       console.warn('Error setting request headers:', error);

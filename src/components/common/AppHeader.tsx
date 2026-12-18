@@ -116,7 +116,7 @@ export default function AppHeader({ transparent = true }: { transparent?: boolea
               {/* Mutolaa-style 25-min Daily Goal Ring beside Profile */}
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => navigation.navigate('Profile')}
+                onPress={() => navigation.navigate('Activity')}
                 style={{ marginRight: 2 }}
               >
                 <MutolaaCircleRing

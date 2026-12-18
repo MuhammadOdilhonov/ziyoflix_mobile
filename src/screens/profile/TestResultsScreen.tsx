@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,11 +12,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getTestResults } from '../../services/apiProfile';
+import apiService from '../../services/apiService';
+
+type SourceFilter = 'all' | 'course' | 'classroom';
 
 export default function TestResultsScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const [results, setResults] = useState<any[]>([]);
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -24,13 +30,84 @@ export default function TestResultsScreen({ navigation }: any) {
   const loadResults = useCallback(async () => {
     try {
       setErrorMsg(null);
-      const data = await getTestResults();
-      const list = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.results)
-          ? data.results
-          : [];
-      setResults(list);
+      const [courseTestsRes, classroomsRes] = await Promise.allSettled([
+        getTestResults(),
+        apiService.get('/classrooms/mine/'),
+      ]);
+
+      const merged: any[] = [];
+
+      if (courseTestsRes.status === 'fulfilled') {
+        const data = courseTestsRes.value;
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.results)
+            ? data.results
+            : [];
+        list.forEach((r: any) => {
+          merged.push({
+            ...r,
+            source: 'course',
+            resolvedTitle:
+              r.test_title ||
+              r.title ||
+              (r.type === 'video' ? 'Video darslik testi' : 'Oylik imtihon testi'),
+            sortTime: r.completed_at || r.started_at,
+          });
+        });
+      }
+
+      if (classroomsRes.status === 'fulfilled') {
+        const clsData = classroomsRes.value?.data;
+        const classrooms = Array.isArray(clsData)
+          ? clsData
+          : Array.isArray(clsData?.results)
+            ? clsData.results
+            : [];
+
+        const dashReqs = classrooms.slice(0, 10).map(async (cls: any) => {
+          try {
+            const res = await apiService.get(`/classrooms/${cls.id}/dashboard/`);
+            const journal = Array.isArray(res.data?.grades_journal)
+              ? res.data.grades_journal
+              : Array.isArray(res.data?.recent_grades)
+                ? res.data.recent_grades
+                : [];
+            return journal
+              .filter((g: any) => g.type === 'test')
+              .map((g: any, index: number) => ({
+                id: `cls-${cls.id}-${index}`,
+                result_id: null,
+                source: 'classroom',
+                classroomName: cls.name || cls.subject || 'Sinfxona',
+                topicName: g.topic,
+                test_title: g.title || 'Sinfxona testi',
+                resolvedTitle: g.title || 'Sinfxona testi',
+                score: Number(g.score ?? 0),
+                pass_score: 50,
+                is_passed: Number(g.score ?? 0) >= (Number(g.max_score || 100) * 0.5),
+                completed_at: g.date,
+                sortTime: g.date,
+              }));
+          } catch {
+            return [];
+          }
+        });
+
+        const settledCls = await Promise.all(dashReqs);
+        settledCls.forEach((arr) => merged.push(...arr));
+      }
+
+      merged.sort((a, b) => {
+        const ta = a.sortTime ? new Date(a.sortTime).getTime() : 0;
+        const tb = b.sortTime ? new Date(b.sortTime).getTime() : 0;
+        return tb - ta;
+      });
+
+      setResults(merged);
+      if (merged.length === 0 && courseTestsRes.status === 'rejected') {
+        setErrorMsg("Test natijalarini yuklab bo'lmadi. Qayta urinib ko'ring.");
+      }
     } catch (error: any) {
       console.warn('Error loading test results:', error?.message);
       setErrorMsg("Test natijalarini yuklab bo'lmadi. Qayta urinib ko'ring.");
@@ -49,11 +126,21 @@ export default function TestResultsScreen({ navigation }: any) {
     loadResults();
   };
 
+  const filteredResults = useMemo(() => {
+    if (sourceFilter === 'all') return results;
+    return results.filter((r) => r.source === sourceFilter);
+  }, [results, sourceFilter]);
+
   const renderResultCard = ({ item }: { item: any }) => {
     const score = Number(item.score ?? 0);
     const passScore = Number(item.pass_score ?? 50);
     const passed = Boolean(item.is_passed ?? score >= passScore);
     const accent = passed ? '#10b981' : '#ef4444';
+    const isClassroom = item.source === 'classroom';
+    const sourceColor = isClassroom ? '#0ea5e9' : item.type === 'video' ? '#8b5cf6' : '#10b981';
+    const sourceLabel = isClassroom
+      ? t('tasks.classroom')
+      : `${t('tasks.videoCourse')} • ${item.type === 'video' ? 'Dars' : 'Oylik'}`;
 
     return (
       <TouchableOpacity
@@ -65,7 +152,7 @@ export default function TestResultsScreen({ navigation }: any) {
         onPress={() =>
           navigation.navigate('TestResultDetail', {
             resultId: item.result_id ?? item.id,
-            title: item.test_title,
+            title: item.resolvedTitle,
             item,
           })
         }
@@ -77,18 +164,25 @@ export default function TestResultsScreen({ navigation }: any) {
         <View style={styles.cardBody}>
           <View style={styles.cardHeader}>
             <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
-              {item.test_title || 'Test'}
+              {item.resolvedTitle}
             </Text>
-            <View
-              style={[
-                styles.typeBadge,
-                { backgroundColor: item.type === 'video' ? '#8b5cf6' : theme.primary },
-              ]}
-            >
-              <Text style={styles.typeBadgeText}>
-                {item.type === 'video' ? 'Dars' : 'Oylik'}
-              </Text>
+          </View>
+
+          {/* Distinct Video Course vs Classroom Source Badge */}
+          <View style={styles.sourceRow}>
+            <View style={[styles.sourcePill, { backgroundColor: `${sourceColor}1D`, borderColor: `${sourceColor}55` }]}>
+              <Ionicons
+                name={isClassroom ? 'school-outline' : 'play-circle-outline'}
+                size={12}
+                color={sourceColor}
+              />
+              <Text style={[styles.sourcePillText, { color: sourceColor }]}>{sourceLabel}</Text>
             </View>
+            {Boolean(item.classroomName) && (
+              <Text style={[styles.attemptText, { color: theme.secondaryText }]} numberOfLines={1}>
+                {item.classroomName}
+              </Text>
+            )}
           </View>
 
           <View style={styles.metaRow}>
@@ -100,9 +194,11 @@ export default function TestResultsScreen({ navigation }: any) {
             <Text style={[styles.statusText, { color: accent }]}>
               {passed ? "O'tgan" : "O'tmagan"} (min {passScore}%)
             </Text>
-            <Text style={[styles.attemptText, { color: theme.secondaryText }]}>
-              • {item.attempt || 1}-urinish
-            </Text>
+            {!isClassroom && (
+              <Text style={[styles.attemptText, { color: theme.secondaryText }]}>
+                • {item.attempt || 1}-urinish
+              </Text>
+            )}
           </View>
         </View>
 
@@ -120,8 +216,41 @@ export default function TestResultsScreen({ navigation }: any) {
         >
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Test natijalari</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{t('tasks.testsTitle')}</Text>
         <View style={{ width: 40 }} />
+      </View>
+
+      {/* Filter Tabs: All / Video Course / Classroom */}
+      <View style={[styles.filterBar, { borderBottomColor: theme.border }]}>
+        {[
+          { key: 'all', label: t('tasks.all'), icon: 'layers' },
+          { key: 'course', label: t('tasks.videoCourse'), icon: 'play-circle' },
+          { key: 'classroom', label: t('tasks.classroom'), icon: 'school-outline' },
+        ].map((tab) => {
+          const active = sourceFilter === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              onPress={() => setSourceFilter(tab.key as SourceFilter)}
+              style={[
+                styles.filterTab,
+                {
+                  backgroundColor: active ? theme.primary : theme.cardBackground,
+                  borderColor: active ? theme.primary : theme.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={tab.icon as any}
+                size={14}
+                color={active ? '#fff' : theme.secondaryText}
+              />
+              <Text style={[styles.filterTabText, { color: active ? '#fff' : theme.secondaryText }]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {loading ? (
@@ -145,9 +274,9 @@ export default function TestResultsScreen({ navigation }: any) {
         </View>
       ) : (
         <FlatList
-          data={results}
+          data={filteredResults}
           renderItem={renderResultCard}
-          keyExtractor={(item, idx) => String(item.result_id || item.id || idx)}
+          keyExtractor={(item, idx) => `${item.source}-${String(item.result_id || item.id || idx)}-${idx}`}
           contentContainerStyle={styles.listContainer}
           refreshControl={
             <RefreshControl
@@ -166,7 +295,7 @@ export default function TestResultsScreen({ navigation }: any) {
                 Test natijalari yo'q
               </Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
-                Yechilgan testlar natijalari va batafsil tahlil shu yerda saqlanadi
+                Video darslik va Sinfxona testlari natijalari shu yerda saqlanadi
               </Text>
             </View>
           }
@@ -196,6 +325,27 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
+    fontWeight: '800',
+  },
+  filterBar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  filterTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  filterTabText: {
+    fontSize: 12,
     fontWeight: '800',
   },
   centerBox: {
@@ -228,20 +378,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scoreText: { fontSize: 13.5, fontWeight: '900' },
-  cardBody: { flex: 1, gap: 5 },
+  cardBody: { flex: 1, gap: 6 },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 8,
   },
-  title: { flex: 1, fontSize: 15, fontWeight: '700', lineHeight: 20 },
-  typeBadge: {
+  title: { flex: 1, fontSize: 15, fontWeight: '800', lineHeight: 20 },
+  sourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  sourcePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
+    borderWidth: 1,
   },
-  typeBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  sourcePillText: { fontSize: 11, fontWeight: '800' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   statusText: { fontSize: 12.5, fontWeight: '700' },
   attemptText: { fontSize: 12 },

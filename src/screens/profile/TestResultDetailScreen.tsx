@@ -37,7 +37,12 @@ export default function TestResultDetailScreen({ navigation, route }: any) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadDetail = useCallback(async () => {
-    if (!resultId) {
+    if (item?.source === 'classroom' || !resultId) {
+      if (item) {
+        setDetail(item);
+        setLoading(false);
+        return;
+      }
       setLoading(false);
       setErrorMsg("Test natijasi ID si topilmadi.");
       return;
@@ -55,7 +60,7 @@ export default function TestResultDetailScreen({ navigation, route }: any) {
     } finally {
       setLoading(false);
     }
-  }, [resultId]);
+  }, [resultId, item]);
 
   useEffect(() => {
     loadDetail();
@@ -158,6 +163,17 @@ export default function TestResultDetailScreen({ navigation, route }: any) {
 
           {/* Meta Info */}
           <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <View style={styles.metaRow}>
+              <Ionicons
+                name={detail?.source === 'classroom' ? 'school-outline' : 'play-circle-outline'}
+                size={16}
+                color={detail?.source === 'classroom' ? '#0ea5e9' : theme.primary}
+              />
+              <Text style={[styles.metaLabel, { color: theme.secondaryText }]}>Manba:</Text>
+              <Text style={[styles.metaVal, { color: detail?.source === 'classroom' ? '#0ea5e9' : theme.primary }]}>
+                {detail?.source === 'classroom' ? 'Sinfxona (Classroom)' : 'Video darslik'}
+              </Text>
+            </View>
             {Boolean(detail?.course_video?.title) && (
               <View style={styles.metaRow}>
                 <Feather name="play-circle" size={16} color={theme.primary} />
