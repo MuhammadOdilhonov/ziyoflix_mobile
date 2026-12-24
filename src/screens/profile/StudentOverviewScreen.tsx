@@ -12,6 +12,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   getDailyPlan,
   getGameProfile,
@@ -25,6 +26,7 @@ import {
 
 export default function StudentOverviewScreen() {
   const { theme, isDarkMode } = useTheme();
+  const { t, language } = useLanguage();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
 
@@ -57,7 +59,7 @@ export default function StudentOverviewScreen() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, language]);
 
   const stats = overview?.stats;
   const planPercent = plan
@@ -72,8 +74,8 @@ export default function StudentOverviewScreen() {
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>O'quvchi tahlili</Text>
-          <Text style={[styles.headerSub, { color: theme.secondaryText }]}>O'sish ko'rsatkichlari va reja</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('overview.title')}</Text>
+          <Text style={[styles.headerSub, { color: theme.secondaryText }]}>{t('overview.sub')}</Text>
         </View>
       </View>
 
@@ -92,15 +94,15 @@ export default function StudentOverviewScreen() {
             {/* Learning Stats Grid (from real /api/user/overview/) */}
             <View style={styles.grid}>
               {[
-                { label: "Ko'rilgan darslar", value: stats?.videos_watched ?? 0, icon: 'play-circle', color: '#10b981' },
-                { label: 'Tomosha vaqti', value: `${watchMinutes} daq`, icon: 'clock', color: '#3b82f6' },
+                { label: t('overview.watched'), value: stats?.videos_watched ?? 0, icon: 'play-circle', color: '#10b981' },
+                { label: t('overview.watchTime'), value: `${watchMinutes} min`, icon: 'clock', color: '#3b82f6' },
                 {
-                  label: "O'rtacha test",
-                  value: stats?.avg_test_score != null ? `${stats.avg_test_score}%` : `${stats?.tests_attempts ?? 0} ta`,
+                  label: t('overview.avgTest'),
+                  value: stats?.avg_test_score != null ? `${stats.avg_test_score}%` : `${stats?.tests_attempts ?? 0}`,
                   icon: 'check-square',
                   color: '#8b5cf6',
                 },
-                { label: 'Vazifa & Sertifikat', value: `${stats?.assignments_submitted ?? 0} / ${stats?.certificates_count ?? 0}`, icon: 'award', color: '#f59e0b' },
+                { label: t('overview.tasksCerts'), value: `${stats?.assignments_submitted ?? 0} / ${stats?.certificates_count ?? 0}`, icon: 'award', color: '#f59e0b' },
               ].map((card) => (
                 <View key={card.label} style={[styles.metricCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                   <View style={[styles.metricIcon, { backgroundColor: `${card.color}20` }]}>
@@ -114,7 +116,7 @@ export default function StudentOverviewScreen() {
 
             {/* Gamification / Wallet Strip */}
             <View style={[styles.panel, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <Text style={[styles.panelTitle, { color: theme.text }]}>Balans va daraja</Text>
+              <Text style={[styles.panelTitle, { color: theme.text }]}>{t('overview.balanceLevel')}</Text>
               <View style={styles.balanceRow}>
                 <View style={styles.balanceBox}>
                   <Text style={[styles.balanceLabel, { color: theme.secondaryText }]}>FixCoin</Text>

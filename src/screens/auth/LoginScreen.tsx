@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import SuccessModal from '../../components/SuccessModal';
 import Feather from '@expo/vector-icons/Feather';
 import CountryPicker from '../../components/common/CountryPicker';
@@ -27,6 +28,7 @@ interface Country {
 export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'>) {
   const { login, googleAuth } = useAuth();
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   const [loginMethod, setLoginMethod] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
@@ -63,7 +65,7 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
       const result = await googleAuth(res.idToken);
       if (result.success) {
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.updateActivity(null, { forceRegister: true });
         } catch (e) {
           console.log('Device update error', e);
         }
@@ -124,7 +126,7 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
       const result = await login(payload);
       if (result.success) {
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.updateActivity(null, { forceRegister: true });
         } catch (e) {
           console.log('Device update error', e);
         }
@@ -143,7 +145,7 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Text style={[styles.title, { color: theme.text }]}>ZiyoFlix</Text>
-      <Text style={[styles.subtitle, { color: theme.secondaryText }]}>Hisobingizga kiring</Text>
+      <Text style={[styles.subtitle, { color: theme.secondaryText }]}>{t('auth.loginSub')}</Text>
 
       <View style={styles.tabContainer}>
         <TouchableOpacity
@@ -157,7 +159,7 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
             style={{ marginRight: 8 }}
           />
           <Text style={[styles.tabText, { color: loginMethod === 'email' ? 'white' : theme.secondaryText }]}>
-            Email / Login
+            {t('auth.emailLogin')}
           </Text>
         </TouchableOpacity>
 
@@ -172,14 +174,14 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
             style={{ marginRight: 8 }}
           />
           <Text style={[styles.tabText, { color: loginMethod === 'phone' ? 'white' : theme.secondaryText }]}>
-            Telefon
+            {t('auth.phone')}
           </Text>
         </TouchableOpacity>
       </View>
 
       {loginMethod === 'email' ? (
         <View>
-          <Text style={[styles.label, { color: theme.text }]}>Email yoki Username</Text>
+          <Text style={[styles.label, { color: theme.text }]}>{t('auth.emailOrUser')}</Text>
           <TextInput
             placeholder="email@example.com yoki username"
             value={email}
@@ -222,10 +224,10 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
         </View>
       )}
 
-      <Text style={[styles.label, { color: theme.text, marginTop: 12 }]}>Parol</Text>
+      <Text style={[styles.label, { color: theme.text, marginTop: 12 }]}>{t('auth.password')}</Text>
       <View style={styles.passwordContainer}>
         <TextInput
-          placeholder="Parol"
+          placeholder={t('auth.password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -246,17 +248,17 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
 
       <TouchableOpacity style={[styles.button, { backgroundColor: theme.primary }]} onPress={onSubmit} disabled={loading}>
         <Text style={[styles.buttonText, { color: theme.primaryText }]}>
-          {loading ? 'Kirilmoqda...' : 'Kirish'}
+          {loading ? t('auth.loggingIn') : t('auth.loginBtn')}
         </Text>
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-        <Text style={[styles.link, { color: theme.primary }]}>Hisobingiz yo'qmi? Ro'yxatdan o'ting</Text>
+        <Text style={[styles.link, { color: theme.primary }]}>{t('auth.noAccount')}</Text>
       </TouchableOpacity>
 
       <View style={styles.dividerContainer}>
         <View style={[styles.divider, { backgroundColor: theme.inputBorder }]} />
-        <Text style={[styles.dividerText, { color: theme.secondaryText }]}>yoki</Text>
+        <Text style={[styles.dividerText, { color: theme.secondaryText }]}>{t('auth.or')}</Text>
         <View style={[styles.divider, { backgroundColor: theme.inputBorder }]} />
       </View>
 
@@ -271,7 +273,7 @@ export default function LoginScreen({ navigation }: RootStackScreenProps<'Login'
           resizeMode="contain"
         />
         <Text style={[styles.googleButtonText, { color: theme.text }]}>
-          {loading ? 'Yuklanmoqda...' : 'Google orqali kirish'}
+          {loading ? t('common.loading') : t('auth.googleLogin')}
         </Text>
       </TouchableOpacity>
 

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,10 @@ import {
   Modal,
   ScrollView,
   Pressable,
+  Animated,
+  Easing,
 } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, LinearGradient as SvgGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
@@ -170,78 +172,150 @@ export function ProfileProgressRing({
 }
 
 /**
- * Dynamic Growing Knowledge Tree in ZiyoFlix emerald/cyan/gold palette.
+ * Dynamic 7-Stage Growing Knowledge Tree (0: Seed -> 6: Golden Tree) with gentle sway animation.
  */
 export function GrowingStreakTree({
   stage = 0,
-  size = 104,
+  size = 108,
 }: {
   stage: number;
   size?: number;
 }) {
+  const swayAnim = useRef(new Animated.Value(0)).current;
+  const popAnim = useRef(new Animated.Value(0.92)).current;
+
+  useEffect(() => {
+    const swayLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(swayAnim, {
+          toValue: 1,
+          duration: 2400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(swayAnim, {
+          toValue: -1,
+          duration: 2400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    swayLoop.start();
+    return () => swayLoop.stop();
+  }, [swayAnim]);
+
+  useEffect(() => {
+    popAnim.setValue(0.86);
+    Animated.spring(popAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 85,
+      useNativeDriver: true,
+    }).start();
+  }, [stage, popAnim]);
+
+  const rotate = swayAnim.interpolate({
+    inputRange: [-1, 1],
+    outputRange: ['-2.2deg', '2.2deg'],
+  });
+
+  const isGolden = stage >= 6;
+  const leafMain = isGolden ? '#fbbf24' : '#34d399';
+  const leafLight = isGolden ? '#fde68a' : '#6ee7b7';
+  const leafDark = isGolden ? '#d97706' : '#059669';
+  const trunk = '#92623a';
+
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        {/* Rich soil mound */}
-        <Ellipse cx="50" cy="88" rx="34" ry="7" fill="rgba(16, 185, 129, 0.22)" />
-        <Ellipse cx="50" cy="88" rx="22" ry="4.5" fill="#10b981" opacity={0.45} />
+    <Animated.View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ scale: popAnim }, { rotate }],
+      }}
+    >
+      <Svg width={size} height={size} viewBox="0 0 120 96">
+        <Ellipse cx="60" cy="84" rx={stage <= 0 ? 22 : 30} ry="6" fill={leafDark} opacity={0.45} />
+        <Ellipse cx="60" cy="82" rx={stage <= 0 ? 14 : 20} ry="4" fill={leafMain} opacity={0.35} />
 
         {/* Stage 0: Seed */}
         {stage <= 0 && (
-          <>
-            <Ellipse cx="50" cy="81" rx="6" ry="8" fill="#facc15" />
-            <Path d="M50 75 Q56 66 63 69" stroke="#34d399" strokeWidth="3" strokeLinecap="round" fill="none" />
-          </>
+          <G>
+            <Ellipse cx="60" cy="76" rx="10" ry="7" fill="#d97706" />
+            <Path d="M60 69 C60 63 64 59 68 58 C67 63 64 67 60 69 Z" fill={leafLight} />
+          </G>
         )}
 
-        {/* Stage 1: Small Sprout */}
+        {/* Stage 1: Sprout */}
         {stage === 1 && (
-          <>
-            <Path d="M50 86 Q50 70 50 58" stroke="#10b981" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <Path d="M50 66 Q38 56 34 64 Q40 72 50 66" fill="#34d399" />
-            <Path d="M50 60 Q64 48 68 57 Q62 66 50 60" fill="#10b981" />
-          </>
+          <G>
+            <Path d="M60 82 L60 54" stroke={leafMain} strokeWidth="5" strokeLinecap="round" fill="none" />
+            <Path d="M60 64 C50 62 43 55 42 47 C51 47 58 53 60 64 Z" fill={leafDark} />
+            <Path d="M60 58 C70 56 77 49 78 41 C69 41 62 47 60 58 Z" fill={leafMain} />
+          </G>
         )}
 
-        {/* Stage 2: Young Bushy Sapling */}
+        {/* Stage 2: Seedling */}
         {stage === 2 && (
-          <>
-            <Rect x="47.5" y="54" width="5" height="32" rx="2.5" fill="#b45309" />
-            <Circle cx="50" cy="48" r="16" fill="#10b981" />
-            <Circle cx="38" cy="52" r="11" fill="#059669" />
-            <Circle cx="62" cy="52" r="11" fill="#34d399" />
-            <Circle cx="50" cy="36" r="12" fill="#34d399" />
-          </>
+          <G>
+            <Path d="M60 82 L60 40" stroke={leafMain} strokeWidth="5.5" strokeLinecap="round" fill="none" />
+            <Path d="M60 68 C48 66 40 59 38 50 C49 50 57 56 60 68 Z" fill={leafDark} />
+            <Path d="M60 62 C72 60 80 53 82 44 C71 44 63 50 60 62 Z" fill={leafMain} />
+            <Path d="M60 46 C50 42 45 34 45 26 C53 28 59 35 60 46 Z" fill={leafMain} />
+            <Path d="M60 42 C69 38 74 31 74 23 C66 25 61 31 60 42 Z" fill={leafLight} />
+          </G>
         )}
 
-        {/* Stage 3+: Full Growing Canopy Tree (Stages 3..6) */}
-        {stage >= 3 && (
-          <>
-            <Path d="M46 86 L47.5 48 L52.5 48 L54 86 Z" fill="#b45309" />
-            <Path d="M48 62 L38 50" stroke="#b45309" strokeWidth="3" strokeLinecap="round" />
-            <Path d="M52 58 L62 46" stroke="#b45309" strokeWidth="3" strokeLinecap="round" />
-            <Circle cx="50" cy="40" r="22" fill="#059669" />
-            <Circle cx="35" cy="45" r="14" fill="#10b981" />
-            <Circle cx="65" cy="45" r="14" fill="#10b981" />
-            <Circle cx="50" cy="27" r="16" fill="#34d399" />
-            {stage >= 4 && (
-              <>
-                <Circle cx="40" cy="32" r="3" fill="#fde047" />
-                <Circle cx="61" cy="37" r="2.8" fill="#38bdf8" />
-                <Circle cx="48" cy="46" r="2.6" fill="#fde047" />
-              </>
-            )}
-            {stage >= 5 && (
-              <>
-                <Circle cx="33" cy="42" r="2.5" fill="#fde047" />
-                <Circle cx="66" cy="44" r="3" fill="#fde047" />
-                <Circle cx="52" cy="21" r="3.2" fill="#38bdf8" />
-              </>
-            )}
-          </>
+        {/* Stage 3: Young Tree */}
+        {stage === 3 && (
+          <G>
+            <Path d="M60 82 L60 46" stroke={trunk} strokeWidth="7" strokeLinecap="round" fill="none" />
+            <Path d="M60 62 L48 52" stroke={trunk} strokeWidth="4" strokeLinecap="round" fill="none" />
+            <Path d="M60 56 L72 47" stroke={trunk} strokeWidth="4" strokeLinecap="round" fill="none" />
+            <Circle cx="60" cy="36" r="19" fill={leafDark} />
+            <Circle cx="46" cy="44" r="13" fill={leafMain} />
+            <Circle cx="74" cy="44" r="13" fill={leafMain} />
+            <Circle cx="60" cy="29" r="13" fill={leafLight} />
+          </G>
+        )}
+
+        {/* Stage 4: Strong Tree */}
+        {stage === 4 && (
+          <G>
+            <Path d="M60 83 L60 42" stroke={trunk} strokeWidth="9" strokeLinecap="round" fill="none" />
+            <Path d="M60 60 L42 46" stroke={trunk} strokeWidth="5" strokeLinecap="round" fill="none" />
+            <Path d="M60 54 L78 41" stroke={trunk} strokeWidth="5" strokeLinecap="round" fill="none" />
+            <Circle cx="60" cy="34" r="24" fill={leafDark} />
+            <Circle cx="40" cy="44" r="16" fill={leafMain} />
+            <Circle cx="80" cy="44" r="16" fill={leafMain} />
+            <Circle cx="52" cy="26" r="15" fill={leafLight} />
+            <Circle cx="70" cy="28" r="14" fill={leafMain} />
+          </G>
+        )}
+
+        {/* Stages 5 & 6: Blossom / Golden Tree */}
+        {stage >= 5 && (
+          <G>
+            <Path d="M60 84 L60 40" stroke={trunk} strokeWidth="10" strokeLinecap="round" fill="none" />
+            <Path d="M60 60 L39 46" stroke={trunk} strokeWidth="5" strokeLinecap="round" fill="none" />
+            <Path d="M60 54 L81 41" stroke={trunk} strokeWidth="5" strokeLinecap="round" fill="none" />
+            <Path d="M60 46 L52 34" stroke={trunk} strokeWidth="4" strokeLinecap="round" fill="none" />
+            <Circle cx="60" cy="34" r="26" fill={leafDark} />
+            <Circle cx="38" cy="43" r="17" fill={leafMain} />
+            <Circle cx="82" cy="43" r="17" fill={leafMain} />
+            <Circle cx="50" cy="25" r="16" fill={leafLight} />
+            <Circle cx="72" cy="26" r="15" fill={leafMain} />
+            <Circle cx="46" cy="34" r="3.5" fill={isGolden ? '#fff7d6' : '#f9a8d4'} />
+            <Circle cx="66" cy="22" r="3.5" fill={isGolden ? '#fff7d6' : '#fbcfe8'} />
+            <Circle cx="78" cy="38" r="3.2" fill={isGolden ? '#fff7d6' : '#f9a8d4'} />
+            <Circle cx="56" cy="41" r="3" fill={isGolden ? '#fde68a' : '#f472b6'} />
+            <Circle cx="36" cy="46" r="2.8" fill={isGolden ? '#fff7d6' : '#fbcfe8'} />
+          </G>
         )}
       </Svg>
-    </View>
+    </Animated.View>
   );
 }
 

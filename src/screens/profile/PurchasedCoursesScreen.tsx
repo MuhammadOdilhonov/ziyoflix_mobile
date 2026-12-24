@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useNavigation } from '@react-navigation/native';
 import { getPurchases } from '../../services/apiProfile';
 import { buildHlsUrl } from '../../services/apiReels';
@@ -24,6 +25,7 @@ const CARD_WIDTH = width - 32;
 
 export default function PurchasedCoursesScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation();
   const [courses, setCourses] = useState([]);
   const [courseTypes, setCourseTypes] = useState([]);
@@ -91,7 +93,7 @@ export default function PurchasedCoursesScreen() {
           {/* Purchased Badge */}
           <View style={styles.purchasedBadge}>
             <Ionicons name="checkmark-circle" size={16} color="#fff" />
-            <Text style={styles.purchasedText}>Sotib olingan</Text>
+            <Text style={styles.purchasedText}>{t('course.purchased')}</Text>
           </View>
         </View>
 
@@ -130,7 +132,7 @@ export default function PurchasedCoursesScreen() {
           <View style={styles.cardFooter}>
             <View style={[styles.typeBadge, { backgroundColor: '#2196F3' }]}>
               <Ionicons name="book" size={14} color="#fff" />
-              <Text style={styles.typeBadgeText}>To'liq kurs</Text>
+              <Text style={styles.typeBadgeText}>{t('myCourses.fullCourse', "To'liq kurs")}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={theme.text} />
           </View>
@@ -166,7 +168,7 @@ export default function PurchasedCoursesScreen() {
           {/* Purchased Badge */}
           <View style={styles.purchasedBadge}>
             <Ionicons name="checkmark-circle" size={16} color="#fff" />
-            <Text style={styles.purchasedText}>Sotib olingan</Text>
+            <Text style={styles.purchasedText}>{t('course.purchased')}</Text>
           </View>
         </View>
 
@@ -208,7 +210,7 @@ export default function PurchasedCoursesScreen() {
           <View style={styles.cardFooter}>
             <View style={[styles.typeBadge, { backgroundColor: '#9C27B0' }]}>
               <Ionicons name="calendar" size={14} color="#fff" />
-              <Text style={styles.typeBadgeText}>Oylik</Text>
+              <Text style={styles.typeBadgeText}>{t('myCourses.monthly', 'Oylik')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={theme.text} />
           </View>
@@ -221,10 +223,10 @@ export default function PurchasedCoursesScreen() {
     <View style={styles.emptyContainer}>
       <Ionicons name="book-outline" size={64} color={theme.text} />
       <Text style={[styles.emptyText, { color: theme.text }]}>
-        Sotib olingan kurslar yo'q
+        {t('myCourses.emptyCourses', "Sotib olingan kurslar yo'q")}
       </Text>
       <Text style={[styles.emptytext, { color: theme.text }]}>
-        Kurslarni sotib oling va o'rganishni boshlang
+        {t('myCourses.emptyCoursesSub', "Kurslarni sotib oling va o'rganishni boshlang")}
       </Text>
     </View>
   );
@@ -233,10 +235,10 @@ export default function PurchasedCoursesScreen() {
     <View style={styles.emptyContainer}>
       <Ionicons name="calendar-outline" size={64} color={theme.text} />
       <Text style={[styles.emptyText, { color: theme.text }]}>
-        Sotib olingan oylar yo'q
+        {t('myCourses.emptyMonths', "Sotib olingan oylar yo'q")}
       </Text>
       <Text style={[styles.emptytext, { color: theme.text }]}>
-        Kurs oylarini sotib oling va o'rganishni boshlang
+        {t('myCourses.emptyMonthsSub', "Kurs oylarini sotib oling va o'rganishni boshlang")}
       </Text>
     </View>
   );
@@ -252,14 +254,14 @@ export default function PurchasedCoursesScreen() {
             <Ionicons name="arrow-back" size={24} color={theme.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text }]}>
-            Video Darsliklari
+            {t('profile.myCourses')}
           </Text>
           <View style={styles.backButton} />
         </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
           <Text style={[styles.loadingText, { color: theme.text }]}>
-            Yuklanmoqda...
+            {t('common.loading')}
           </Text>
         </View>
       </SafeAreaView>
@@ -277,7 +279,7 @@ export default function PurchasedCoursesScreen() {
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.text }]}>
-          Video Darsliklari
+          {t('profile.myCourses')}
         </Text>
         <View style={styles.backButton} />
       </View>
@@ -300,7 +302,7 @@ export default function PurchasedCoursesScreen() {
             styles.tabText,
             { color: activeTab === 'courses' ? theme.primary : theme.text }
           ]}>
-            Kurslar ({courses.length})
+            {t('myCourses.coursesTab', 'Kurslar')} ({courses.length})
           </Text>
         </TouchableOpacity>
 
@@ -320,7 +322,7 @@ export default function PurchasedCoursesScreen() {
             styles.tabText,
             { color: activeTab === 'months' ? theme.primary : theme.text }
           ]}>
-            Oylar ({courseTypes.length})
+            {t('myCourses.monthsTab', 'Oylar')} ({courseTypes.length})
           </Text>
         </TouchableOpacity>
       </View>

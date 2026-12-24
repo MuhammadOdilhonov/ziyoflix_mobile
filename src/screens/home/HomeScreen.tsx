@@ -8,7 +8,6 @@ import {
   Image,
   TouchableOpacity,
   FlatList,
-  ImageBackground,
   RefreshControl,
   Linking,
   ActivityIndicator,
@@ -26,6 +25,7 @@ import { demoPodcasts, getPodcasts, resolvePodcastMedia } from '../../services/a
 import { subscribeChannel, unsubscribeChannel } from '../../services/apiChannels';
 import { BannerSkeleton, ChannelCardSkeleton } from '../../components/common/SkeletonLoader';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { BaseUrlReels } from '../../services/apiService';
 
 function resolveImg(path?: string | null, fallback?: string): string {
@@ -62,6 +62,7 @@ function SectionHeader({ title, subtitle, actionText = 'Barchasi', onPress, them
 
 function CourseCardHorizontal({ item, theme }) {
   const navigation = useNavigation();
+  const { t } = useLanguage();
   const thumb = resolveImg(item.thumbnail || item.cover, `https://picsum.photos/seed/course${item.id}/500/320`);
 
   return (
@@ -75,12 +76,20 @@ function CourseCardHorizontal({ item, theme }) {
       }
     >
       <View style={styles.courseThumbWrap}>
-        <ExpoImage source={{ uri: thumb }} style={styles.courseThumb} contentFit="cover" autoplay />
+        <ExpoImage
+          source={{ uri: thumb, isAnimated: thumb.toLowerCase().includes('.gif') }}
+          style={styles.courseThumb}
+          contentFit="cover"
+          transition={0}
+          autoplay
+          allowDownscaling={false}
+          decodeFormat="argb"
+        />
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.65)']} style={StyleSheet.absoluteFill} />
         <View style={styles.courseBadgeContainer}>
           <View style={[styles.courseBadge, { backgroundColor: item.is_free ? '#10b981' : '#3b82f6' }]}>
             <Text style={styles.courseBadgeText}>
-              {item.is_free ? 'Bepul' : item.price ? `${parseInt(item.price, 10).toLocaleString()} so'm` : 'Pullik'}
+              {item.is_free ? t('common.free') : item.price ? `${parseInt(item.price, 10).toLocaleString()} so'm` : t('common.paid')}
             </Text>
           </View>
         </View>
@@ -102,7 +111,7 @@ function CourseCardHorizontal({ item, theme }) {
           </View>
           <View style={styles.courseStatItem}>
             <Feather name="book-open" size={12} color="#3b82f6" />
-            <Text style={[styles.courseStatText, { color: theme.secondaryText }]}>{item.lessons_count || 0} dars</Text>
+            <Text style={[styles.courseStatText, { color: theme.secondaryText }]}>{item.lessons_count || 0} {t('common.lessons')}</Text>
           </View>
         </View>
       </View>
@@ -112,6 +121,7 @@ function CourseCardHorizontal({ item, theme }) {
 
 function PodcastCardHorizontal({ item, theme }) {
   const navigation = useNavigation();
+  const { t } = useLanguage();
   const coverUri = resolvePodcastMedia(item.cover);
   const epCount = item.episodes?.length || 1;
 
@@ -149,7 +159,7 @@ function PodcastCardHorizontal({ item, theme }) {
             {item.channel?.name || 'ZiyoFlix'}
           </Text>
           <Text style={[styles.courseStatText, { color: theme.primary, fontWeight: '700' }]}>
-            {item.type === 'series' ? `${epCount} qism` : 'Yakka'}
+            {item.type === 'series' ? `${epCount} ${t('podcasts.episodesSuffix')}` : t('podcasts.single')}
           </Text>
         </View>
       </View>
@@ -159,6 +169,7 @@ function PodcastCardHorizontal({ item, theme }) {
 
 function ChannelCardHorizontal({ item, theme }) {
   const navigation = useNavigation();
+  const { t } = useLanguage();
   const subscriberCount = item.subscriber_count || 0;
   const initialSubscribed = item.is_subscribed || item.is_subscripted || false;
   const [isSubscribed, setIsSubscribed] = useState(initialSubscribed);
@@ -188,15 +199,16 @@ function ChannelCardHorizontal({ item, theme }) {
       activeOpacity={0.86}
       onPress={() => navigation.navigate('ChannelProfile', { channel: item })}
     >
-      <ImageBackground
-        source={{ uri: resolveImg(item.banner || item.avatar, `https://picsum.photos/seed/ch${item.id}/600/300`) }}
-        style={styles.chBanner}
-        imageStyle={{ borderRadius: 18 }}
-      >
+      <View style={styles.chBanner}>
+        <Image
+          source={{ uri: resolveImg(item.banner || item.avatar, `https://picsum.photos/seed/ch${item.id}/600/300`) }}
+          style={[StyleSheet.absoluteFillObject, { borderRadius: 18 }]}
+          resizeMode="cover"
+        />
         <LinearGradient colors={['rgba(0,0,0,0.18)', 'rgba(0,0,0,0.86)']} style={styles.chGradientOverlay} />
 
         <View style={styles.chCategoryTag}>
-          <Text style={styles.chCategoryText}>{item.specialty || item.badge || "Ta'lim"}</Text>
+          <Text style={styles.chCategoryText}>{item.specialty || item.badge || t('home.eduTag')}</Text>
         </View>
 
         <View style={styles.chInfoSection}>
@@ -218,7 +230,7 @@ function ChannelCardHorizontal({ item, theme }) {
                 {item.title || item.name || 'Kanal'}
               </Text>
               <Text style={styles.chSlug} numberOfLines={1}>
-                @{item.slug || 'kanal'} • {subscriberCount.toLocaleString()} obunachi
+                @{item.slug || 'kanal'} • {subscriberCount.toLocaleString()} {t('common.subscribers')}
               </Text>
             </View>
 
@@ -232,20 +244,21 @@ function ChannelCardHorizontal({ item, theme }) {
                 ) : (
                   <>
                     <Feather name={isSubscribed ? 'check' : 'plus'} size={13} color="#ffffff" />
-                    <Text style={styles.followButtonText}>{isSubscribed ? 'Obunada' : 'Obuna'}</Text>
+                    <Text style={styles.followButtonText}>{isSubscribed ? t('home.subscribed') : t('home.subscribe')}</Text>
                   </>
                 )}
               </LinearGradient>
             </TouchableOpacity>
           </View>
         </View>
-      </ImageBackground>
+      </View>
     </TouchableOpacity>
   );
 }
 
 export default function HomeScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
   const { width } = useWindowDimensions();
   const navigation = useNavigation();
 
@@ -291,7 +304,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, language]);
 
   const onRefresh = useCallback(() => {
     loadData(true);
@@ -348,23 +361,24 @@ export default function HomeScreen() {
                       }
                     }}
                   >
-                    <ImageBackground
-                      source={{
-                        uri: resolveImg(
-                          item.image_mobile || item.image,
-                          `https://picsum.photos/seed/banner${item.id}/800/420`,
-                        ),
-                      }}
-                      style={[styles.hero, { width: width - 32, marginHorizontal: 16 }]}
-                      imageStyle={{ borderRadius: 22 }}
-                    >
+                    <View style={[styles.hero, { width: width - 32, marginHorizontal: 16 }]}>
+                      <Image
+                        source={{
+                          uri: resolveImg(
+                            item.image_mobile || item.image,
+                            `https://picsum.photos/seed/banner${item.id}/800/420`,
+                          ),
+                        }}
+                        style={[StyleSheet.absoluteFillObject, { borderRadius: 22 }]}
+                        resizeMode="cover"
+                      />
                       <LinearGradient
                         colors={['rgba(11,18,32,0.18)', 'rgba(11,18,32,0.88)']}
                         style={StyleSheet.absoluteFill}
                       />
                       <View style={styles.heroContent}>
                         <View style={styles.heroKickerPill}>
-                          <Text style={styles.heroKicker}>{isAdvertisement ? 'Reklama' : 'Tanlangan'}</Text>
+                          <Text style={styles.heroKicker}>{isAdvertisement ? t('home.ad') : t('home.featured')}</Text>
                         </View>
                         <Text style={styles.heroTitle} numberOfLines={2}>
                           {item.title || 'ZiyoFlix'}
@@ -376,10 +390,10 @@ export default function HomeScreen() {
                         )}
                         <View style={styles.primaryBtn}>
                           <Feather name={isAdvertisement ? 'external-link' : 'play'} color="#0b1220" size={14} />
-                          <Text style={styles.primaryBtnText}>{isAdvertisement ? 'Batafsil' : "Ko'rish"}</Text>
+                          <Text style={styles.primaryBtnText}>{isAdvertisement ? t('home.details') : t('home.watch')}</Text>
                         </View>
                       </View>
-                    </ImageBackground>
+                    </View>
                   </TouchableOpacity>
                 );
               }}
@@ -395,21 +409,22 @@ export default function HomeScreen() {
         ) : (
           <View style={[styles.heroEmpty, { marginHorizontal: 16, backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="image" size={24} color={theme.secondaryText} />
-            <Text style={{ color: theme.secondaryText, fontWeight: '600' }}>Hozircha bannerlar yo'q</Text>
+            <Text style={{ color: theme.secondaryText, fontWeight: '600' }}>{t('home.noBanners')}</Text>
           </View>
         )}
 
         {/* 2. TOP KURSLAR */}
         <SectionHeader
-          title="Top kurslar"
-          subtitle="Eng mashhur o'quv dasturlari"
+          title={t('home.topCourses')}
+          subtitle={t('home.topCoursesSub')}
+          actionText={t('common.viewAll')}
           onPress={() => navigation.navigate('MainTabs', { screen: 'Course' })}
           theme={theme}
         />
         {loading.courses ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="small" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kurslar yuklanmoqda...</Text>
+            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('home.loadingCourses')}</Text>
           </View>
         ) : courses.length > 0 ? (
           <FlatList
@@ -422,21 +437,22 @@ export default function HomeScreen() {
           />
         ) : (
           <View style={styles.emptyContainer}>
-            <Text style={{ color: theme.secondaryText }}>Hozircha kurslar mavjud emas</Text>
+            <Text style={{ color: theme.secondaryText }}>{t('home.noCourses')}</Text>
           </View>
         )}
 
         {/* 3. PODKASTLAR */}
         <SectionHeader
-          title="Podkastlar"
-          subtitle="Video podkastlar va suhbatlar"
+          title={t('home.podcasts')}
+          subtitle={t('home.podcastsSub')}
+          actionText={t('common.viewAll')}
           onPress={() => navigation.navigate('MainTabs', { screen: 'Podcasts' })}
           theme={theme}
         />
         {loading.podcasts ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="small" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Podkastlar yuklanmoqda...</Text>
+            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('home.loadingPodcasts')}</Text>
           </View>
         ) : (
           <FlatList
@@ -451,8 +467,9 @@ export default function HomeScreen() {
 
         {/* 4. TOP KANALLAR */}
         <SectionHeader
-          title="Top kanallar"
-          subtitle="Eng faol muallif va ustozlar"
+          title={t('home.topChannels')}
+          subtitle={t('home.topChannelsSub')}
+          actionText={t('common.viewAll')}
           onPress={() => navigation.navigate('MainTabs', { screen: 'Channels' })}
           theme={theme}
         />
@@ -471,7 +488,7 @@ export default function HomeScreen() {
           />
         ) : (
           <View style={styles.emptyContainer}>
-            <Text style={{ color: theme.secondaryText }}>Hozircha top kanallar yo'q</Text>
+            <Text style={{ color: theme.secondaryText }}>{t('home.noChannels')}</Text>
           </View>
         )}
       </ScrollView>

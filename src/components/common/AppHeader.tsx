@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { BaseUrlReels } from '../../services/apiService';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { NOTIFICATIONS_UPDATED_EVENT } from './NotificationBanner';
 import { MutolaaCircleRing } from './MutolaaProgressWidgets';
 import {
@@ -24,6 +25,7 @@ export default function AppHeader({ transparent = true }: { transparent?: boolea
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const [unreadCount, setUnreadCount] = useState(0);
   const [dailyProgress, setDailyProgress] = useState<DailyProgressState | null>(null);
@@ -149,7 +151,7 @@ export default function AppHeader({ transparent = true }: { transparent?: boolea
               onPress={() => navigation.navigate('Profile')}
             >
               <Feather name="log-in" size={15} color="#ffffff" />
-              <Text style={styles.loginBtnText}>Kirish</Text>
+              <Text style={styles.loginBtnText}>{t('header.login')}</Text>
             </TouchableOpacity>
           )}
         </View>

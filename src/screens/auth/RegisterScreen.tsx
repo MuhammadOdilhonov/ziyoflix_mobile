@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import Feather from '@expo/vector-icons/Feather';
 import CountryPicker from '../../components/common/CountryPicker';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import Snow from '../../components/common/Snow';
 import { devicesAPI } from '../../services/apiDevices';
 import { signInWithGoogle } from '../../services/googleSignin';
@@ -27,6 +28,7 @@ interface Country {
 export default function RegisterScreen({ navigation }: RootStackScreenProps<'Register'>) {
   const { register, googleAuth } = useAuth();
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   const [loading, setLoading] = useState(false);
   const [firstName, setFirstName] = useState('');
@@ -55,7 +57,7 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
       const result = await googleAuth(res.idToken);
       if (result.success) {
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.updateActivity(null, { forceRegister: true });
         } catch (e) {
           console.log('Device update error', e);
         }
@@ -114,7 +116,7 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
       const result = await register(userData);
       if (result.success) {
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.updateActivity(null, { forceRegister: true });
         } catch (e) {
           console.log('Device update error', e);
         }
@@ -134,14 +136,14 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.title, { color: theme.text }]}>Ro'yxatdan o'tish</Text>
-        <Text style={[styles.subtitle, { color: theme.secondaryText }]}>Yangi hisob yarating</Text>
+        <Text style={[styles.title, { color: theme.text }]}>{t('auth.registerTitle')}</Text>
+        <Text style={[styles.subtitle, { color: theme.secondaryText }]}>{t('auth.registerSub')}</Text>
 
         <View style={styles.row}>
           <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={[styles.label, { color: theme.text }]}>Ismingiz</Text>
+            <Text style={[styles.label, { color: theme.text }]}>{t('auth.firstName')}</Text>
             <TextInput
-              placeholder="Ism"
+              placeholder={t('auth.firstName')}
               value={firstName}
               onChangeText={setFirstName}
               style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.inputText }]}
@@ -149,9 +151,9 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
             />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.label, { color: theme.text }]}>Familiyangiz</Text>
+            <Text style={[styles.label, { color: theme.text }]}>{t('auth.lastName')}</Text>
             <TextInput
-              placeholder="Familiya"
+              placeholder={t('auth.lastName')}
               value={lastName}
               onChangeText={setLastName}
               style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.inputText }]}
@@ -160,7 +162,7 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
           </View>
         </View>
 
-        <Text style={[styles.label, { color: theme.text }]}>Email manzil</Text>
+        <Text style={[styles.label, { color: theme.text }]}>{t('auth.emailAddress')}</Text>
         <TextInput
           placeholder="email@example.com"
           value={email}
@@ -171,7 +173,7 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
           placeholderTextColor={theme.placeholderText}
         />
 
-        <Text style={[styles.label, { color: theme.text }]}>Telefon</Text>
+        <Text style={[styles.label, { color: theme.text }]}>{t('auth.phone')}</Text>
         <View style={styles.phoneRow}>
           <TouchableOpacity
             style={[styles.countryButton, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}
@@ -191,10 +193,10 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
           />
         </View>
 
-        <Text style={[styles.label, { color: theme.text }]}>Parol</Text>
+        <Text style={[styles.label, { color: theme.text }]}>{t('auth.password')}</Text>
         <View>
           <TextInput
-            placeholder="Parol"
+            placeholder={t('auth.password')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -206,17 +208,17 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
 
         <TouchableOpacity style={[styles.button, { backgroundColor: theme.primary }]} onPress={onSubmit} disabled={loading}>
           <Text style={[styles.buttonText, { color: theme.primaryText }]}>
-            {loading ? "Ro'yxatdan o'tkazilmoqda..." : "Ro'yxatdan o'tish"}
+            {loading ? t('auth.registering') : t('auth.registerTitle')}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={[styles.link, { color: theme.primary }]}>Allaqachon hisobingiz bormi? Kiring</Text>
+          <Text style={[styles.link, { color: theme.primary }]}>{t('auth.haveAccount')}</Text>
         </TouchableOpacity>
 
         <View style={styles.dividerContainer}>
           <View style={[styles.divider, { backgroundColor: theme.inputBorder }]} />
-          <Text style={[styles.dividerText, { color: theme.secondaryText }]}>yoki</Text>
+          <Text style={[styles.dividerText, { color: theme.secondaryText }]}>{t('auth.or')}</Text>
           <View style={[styles.divider, { backgroundColor: theme.inputBorder }]} />
         </View>
 
@@ -231,7 +233,7 @@ export default function RegisterScreen({ navigation }: RootStackScreenProps<'Reg
             resizeMode="contain"
           />
           <Text style={[styles.googleButtonText, { color: theme.text }]}>
-            {loading ? 'Yuklanmoqda...' : "Google orqali ro'yxatdan o'tish"}
+            {loading ? t('common.loading') : t('auth.googleRegister')}
           </Text>
         </TouchableOpacity>
       </ScrollView>

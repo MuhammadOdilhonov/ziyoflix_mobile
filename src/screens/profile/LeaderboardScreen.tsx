@@ -15,6 +15,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import {
   getLeaderboard,
@@ -25,14 +26,14 @@ import {
 type LeaderboardRow = LeaderboardEntry & { level?: number };
 
 const SCOPE_OPTIONS = [
-  { id: 'overall', label: 'Umumiy reyting', icon: 'globe' },
-  { id: 'friends', label: "Do'stlar orasida", icon: 'users' },
+  { id: 'overall', label: 'Umumiy reyting', labelKey: 'leaderboard.overall', icon: 'globe' },
+  { id: 'friends', label: "Do'stlar orasida", labelKey: 'leaderboard.friends', icon: 'users' },
 ] as const;
 
 const PERIOD_OPTIONS = [
-  { id: 'week', label: 'Haftalik', icon: 'calendar' },
-  { id: 'month', label: 'Oylik', icon: 'clock' },
-  { id: 'all', label: 'Barcha vaqt', icon: 'award' },
+  { id: 'week', label: 'Haftalik', labelKey: 'leaderboard.week', icon: 'calendar' },
+  { id: 'month', label: 'Oylik', labelKey: 'leaderboard.month', icon: 'clock' },
+  { id: 'all', label: 'Barcha vaqt', labelKey: 'leaderboard.allTime', icon: 'award' },
 ] as const;
 
 function buildSampleLeaderboard(
@@ -73,6 +74,7 @@ function buildSampleLeaderboard(
 
 export default function LeaderboardScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
@@ -116,10 +118,14 @@ export default function LeaderboardScreen() {
     return [topThree[1], topThree[0], topThree[2]];
   }, [topThree]);
 
-  const selectedScopeLabel =
-    SCOPE_OPTIONS.find((s) => s.id === scope)?.label || 'Umumiy reyting';
-  const selectedPeriodLabel =
-    PERIOD_OPTIONS.find((p) => p.id === period)?.label || 'Haftalik';
+  const selectedScopeObj = SCOPE_OPTIONS.find((s) => s.id === scope);
+  const selectedScopeLabel = selectedScopeObj
+    ? t(selectedScopeObj.labelKey, selectedScopeObj.label)
+    : t('leaderboard.overall');
+  const selectedPeriodObj = PERIOD_OPTIONS.find((p) => p.id === period);
+  const selectedPeriodLabel = selectedPeriodObj
+    ? t(selectedPeriodObj.labelKey, selectedPeriodObj.label)
+    : t('leaderboard.week');
 
   const myEntry = entries.find((e) => e.is_me);
 
@@ -133,9 +139,9 @@ export default function LeaderboardScreen() {
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Reyting va do'stlar</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('profile.leaderboard')}</Text>
           <Text style={[styles.headerSub, { color: theme.secondaryText }]}>
-            XP bo'yicha yetakchilar jadvali
+            {t('profile.leaderboardSub')}
           </Text>
         </View>
         {isSample && (
@@ -156,7 +162,7 @@ export default function LeaderboardScreen() {
             onPress={() => setOpenDropdown('scope')}
             style={[styles.selectBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
           >
-            <Text style={[styles.selectLabel, { color: theme.secondaryText }]}>Saralash turi</Text>
+            <Text style={[styles.selectLabel, { color: theme.secondaryText }]}>{t('leaderboard.filterType', 'Saralash turi')}</Text>
             <View style={styles.selectValueRow}>
               <Feather name={scope === 'friends' ? 'users' : 'globe'} size={15} color={theme.primary} />
               <Text style={[styles.selectValue, { color: theme.text }]} numberOfLines={1}>
@@ -171,7 +177,7 @@ export default function LeaderboardScreen() {
             onPress={() => setOpenDropdown('period')}
             style={[styles.selectBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
           >
-            <Text style={[styles.selectLabel, { color: theme.secondaryText }]}>Davr oralig'i</Text>
+            <Text style={[styles.selectLabel, { color: theme.secondaryText }]}>{t('leaderboard.period', "Davr oralig'i")}</Text>
             <View style={styles.selectValueRow}>
               <Feather name="calendar" size={15} color="#38bdf8" />
               <Text style={[styles.selectValue, { color: theme.text }]} numberOfLines={1}>
@@ -201,7 +207,7 @@ export default function LeaderboardScreen() {
                     <Text style={styles.myRankNum}>#{myEntry.rank}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.myBannerLabel}>Sizning joriy o'rningiz</Text>
+                    <Text style={styles.myBannerLabel}>{t('leaderboard.yourRank', "Sizning joriy o'rningiz")}</Text>
                     <Text style={styles.myBannerName} numberOfLines={1}>
                       {myEntry.name}
                     </Text>
@@ -217,7 +223,7 @@ export default function LeaderboardScreen() {
             {/* Top 3 Podium */}
             {podiumOrder.length >= 3 && (
               <View style={[styles.podiumCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                <Text style={[styles.podiumHeading, { color: theme.text }]}>Eng faol o'quvchilar</Text>
+                <Text style={[styles.podiumHeading, { color: theme.text }]}>{t('leaderboard.topStudents', "Eng faol o'quvchilar")}</Text>
                 <View style={styles.podiumRow}>
                   {podiumOrder.map((entry) => {
                     const isFirst = entry.rank === 1;
@@ -305,11 +311,11 @@ export default function LeaderboardScreen() {
 
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.rankName, { color: theme.text }]} numberOfLines={1}>
-                        {entry.name} {entry.is_me ? '(Siz)' : ''}
+                        {entry.name} {entry.is_me ? t('leaderboard.you', '(Siz)') : ''}
                       </Text>
                       {typeof entry.level === 'number' && (
                         <Text style={[styles.levelText, { color: theme.secondaryText }]}>
-                          {entry.level}-daraja
+                          {entry.level} {t('leaderboard.levelSuffix', '-daraja')}
                         </Text>
                       )}
                     </View>
@@ -342,7 +348,7 @@ export default function LeaderboardScreen() {
             ]}
           >
             <Text style={[styles.dropdownTitle, { color: theme.text }]}>
-              {openDropdown === 'scope' ? 'Reyting turini tanlang' : "Davr oralig'ini tanlang"}
+              {openDropdown === 'scope' ? t('leaderboard.chooseScope', 'Reyting turini tanlang') : t('leaderboard.choosePeriod', "Davr oralig'ini tanlang")}
             </Text>
 
             {openDropdown === 'scope'
@@ -371,7 +377,7 @@ export default function LeaderboardScreen() {
                           { color: active ? theme.primary : theme.text },
                         ]}
                       >
-                        {opt.label}
+                        {t(opt.labelKey, opt.label)}
                       </Text>
                       {active && <Feather name="check" size={18} color={theme.primary} />}
                     </TouchableOpacity>
@@ -402,7 +408,7 @@ export default function LeaderboardScreen() {
                           { color: active ? theme.primary : theme.text },
                         ]}
                       >
-                        {opt.label}
+                        {t(opt.labelKey, opt.label)}
                       </Text>
                       {active && <Feather name="check" size={18} color={theme.primary} />}
                     </TouchableOpacity>

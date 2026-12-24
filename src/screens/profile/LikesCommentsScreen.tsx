@@ -15,6 +15,7 @@ import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useNavigation } from '@react-navigation/native';
 import { getLikesAndComments, getReelById } from '../../services/apiProfile';
 import { buildHlsUrl } from '../../services/apiReels';
@@ -41,6 +42,7 @@ function getCommentTargetInfo(field?: string): { label: string; color: string; i
 
 export default function LikesCommentsScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const [activeTab, setActiveTab] = useState<'likes' | 'comments'>('likes');
   const [likes, setLikes] = useState<any[]>([]);
@@ -158,7 +160,7 @@ export default function LikesCommentsScreen() {
 
         {canOpenReel && (
           <View style={styles.openLinkRow}>
-            <Text style={[styles.openLinkText, { color: theme.primary }]}>Videoni ochish</Text>
+            <Text style={[styles.openLinkText, { color: theme.primary }]}>{t('likes.openVideo', 'Videoni ochish')}</Text>
             <Feather name="arrow-up-right" size={14} color={theme.primary} />
           </View>
         )}
@@ -176,7 +178,7 @@ export default function LikesCommentsScreen() {
         >
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Like va Izohlarim</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{t('likes.title', 'Like va Izohlarim')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -188,7 +190,7 @@ export default function LikesCommentsScreen() {
         >
           <Ionicons name="heart" size={15} color={activeTab === 'likes' ? '#fff' : theme.secondaryText} />
           <Text style={[styles.tabText, { color: activeTab === 'likes' ? '#fff' : theme.secondaryText }]}>
-            Yoqtirilganlar ({likes.length})
+            {t('likes.likedTab', 'Yoqtirilganlar')} ({likes.length})
           </Text>
         </TouchableOpacity>
 
@@ -198,7 +200,7 @@ export default function LikesCommentsScreen() {
         >
           <Feather name="message-circle" size={15} color={activeTab === 'comments' ? '#fff' : theme.secondaryText} />
           <Text style={[styles.tabText, { color: activeTab === 'comments' ? '#fff' : theme.secondaryText }]}>
-            Izohlarim ({comments.length})
+            {t('likes.commentsTab', 'Izohlarim')} ({comments.length})
           </Text>
         </TouchableOpacity>
       </View>
@@ -222,9 +224,9 @@ export default function LikesCommentsScreen() {
               <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
                 <Ionicons name="heart-outline" size={32} color={theme.secondaryText} />
               </View>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Yoqtirilgan videolar yo'q</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('likes.emptyLikes', "Yoqtirilgan videolar yo'q")}</Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
-                Reels va videolarga bosilgan layklar shu yerda ko'rinadi
+                {t('likes.emptyLikesSub', "Reels va videolarga bosilgan layklar shu yerda ko'rinadi")}
               </Text>
             </View>
           }
@@ -242,9 +244,9 @@ export default function LikesCommentsScreen() {
               <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
                 <Feather name="message-circle" size={32} color={theme.secondaryText} />
               </View>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Hali izohlar yozilmagan</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('likes.emptyComments', 'Hali izohlar yozilmagan')}</Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
-                Darslik va videolarga qoldirgan sharhlaringiz shu yerda saqlanadi
+                {t('likes.emptyCommentsSub', 'Darslik va videolarga qoldirgan sharhlaringiz shu yerda saqlanadi')}
               </Text>
             </View>
           }

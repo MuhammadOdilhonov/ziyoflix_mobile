@@ -14,7 +14,10 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useIsFocused } from '@react-navigation/native';
 import Feather from '@expo/vector-icons/Feather';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 import apiService from '../../services/apiService';
 import { approveQrLogin, parseQrPayload } from '../../services/apiQr';
 import devicesAPI from '../../services/apiDevices';
@@ -24,6 +27,8 @@ const SCAN_SIZE = Math.min(264, width - 84);
 
 export default function QRScannerScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
+  const { isAuthenticated } = useAuth();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const [permission, requestPermission] = useCameraPermissions();
@@ -94,6 +99,19 @@ export default function QRScannerScreen({ navigation }: any) {
     const raw = data.trim();
 
     try {
+      const access = await AsyncStorage.getItem('access');
+      if (!access) {
+        Alert.alert(
+          'Tizimga kirish kerak',
+          "QR-kod orqali tasdiqlash uchun avval ilovada hisobingizga kiring.",
+          [
+            { text: 'Bekor', style: 'cancel', onPress: () => setScanned(false) },
+            { text: 'Tizimga kirish', onPress: () => navigation.navigate('Login') },
+          ],
+        );
+        return;
+      }
+
       // 1) Web-to-Mobile QR Connect JSON: { type: 'login_request', session_id }
       let sessionId = parseQrPayload(raw);
 
@@ -160,14 +178,25 @@ export default function QRScannerScreen({ navigation }: any) {
         [{ text: 'Qayta urinish', onPress: () => setScanned(false) }],
       );
     } catch (error: any) {
-      console.warn('QR approval error:', error?.response?.data || error?.message);
-      const serverErr =
-        error?.response?.data?.error ||
-        error?.response?.data?.detail ||
-        "Sessiya muddati o'tgan yoki serverga ulanib bo'lmadi.";
-      Alert.alert('Xatolik', serverErr, [
-        { text: 'Qayta urinish', onPress: () => setScanned(false) },
-      ]);
+      if (error?.response?.status === 401) {
+        Alert.alert(
+          'Sessiya muddati tugagan',
+          "QR-kodni tasdiqlash uchun ilovada hisobingizga qayta kiring.",
+          [
+            { text: 'Bekor', style: 'cancel', onPress: () => setScanned(false) },
+            { text: 'Tizimga kirish', onPress: () => navigation.navigate('Login') },
+          ],
+        );
+      } else {
+        console.warn('QR approval error:', error?.response?.data || error?.message);
+        const serverErr =
+          error?.response?.data?.error ||
+          error?.response?.data?.detail ||
+          "Sessiya muddati o'tgan yoki serverga ulanib bo'lmadi.";
+        Alert.alert('Xatolik', serverErr, [
+          { text: 'Qayta urinish', onPress: () => setScanned(false) },
+        ]);
+      }
     } finally {
       setLoading(false);
     }
@@ -178,11 +207,37 @@ export default function QRScannerScreen({ navigation }: any) {
     outputRange: [10, SCAN_SIZE - 14],
   });
 
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={[styles.centerContainer, { backgroundColor: theme.background }]}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={[styles.floatingBack, { top: Math.max(insets.top, 12) + 8, left: 16 }]}
+        >
+          <Feather name="arrow-left" size={22} color="#fff" />
+        </TouchableOpacity>
+        <View style={[styles.permIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+          <Feather name="lock" size={38} color="#10b981" />
+        </View>
+        <Text style={[styles.permTitle, { color: theme.text }]}>{t('qr.loginRequired', 'Tizimga kirish kerak')}</Text>
+        <Text style={[styles.permSub, { color: theme.secondaryText }]}>
+          {t('qr.loginRequiredSub', "Veb-brauzerdagi QR-kodni tasdiqlash uchun avval mobil ilovada hisobingizga kiring.")}
+        </Text>
+        <TouchableOpacity
+          style={[styles.permBtn, { backgroundColor: theme.primary }]}
+          onPress={() => navigation.navigate('Login')}
+        >
+          <Text style={styles.permBtnText}>{t('header.login')}</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
   if (!permission) {
     return (
       <SafeAreaView style={[styles.centerContainer, { backgroundColor: '#020617' }]}>
         <ActivityIndicator size="large" color="#10b981" />
-        <Text style={styles.stateText}>Kamera ruxsati tekshirilmoqda...</Text>
+        <Text style={styles.stateText}>{t('qr.checkingCam', 'Kamera ruxsati tekshirilmoqda...')}</Text>
       </SafeAreaView>
     );
   }
@@ -199,15 +254,15 @@ export default function QRScannerScreen({ navigation }: any) {
         <View style={[styles.permIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
           <Feather name="camera-off" size={38} color="#10b981" />
         </View>
-        <Text style={[styles.permTitle, { color: theme.text }]}>Kamera ruxsati kerak</Text>
+        <Text style={[styles.permTitle, { color: theme.text }]}>{t('qr.camPermission', 'Kamera ruxsati kerak')}</Text>
         <Text style={[styles.permSub, { color: theme.secondaryText }]}>
-          Veb-saytdagi QR-kodni skanerlash va tezkor kirish uchun kameradan foydalanishga ruxsat bering.
+          {t('qr.camPermissionSub', "Veb-saytdagi QR-kodni skanerlash va tezkor kirish uchun kameradan foydalanishga ruxsat bering.")}
         </Text>
         <TouchableOpacity
           style={[styles.permBtn, { backgroundColor: theme.primary }]}
           onPress={requestPermission}
         >
-          <Text style={styles.permBtnText}>Kameraga ruxsat berish</Text>
+          <Text style={styles.permBtnText}>{t('qr.grantCam', 'Kameraga ruxsat berish')}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -243,7 +298,7 @@ export default function QRScannerScreen({ navigation }: any) {
 
             <View style={styles.titlePill}>
               <Feather name="maximize" size={14} color="#10b981" />
-              <Text style={styles.headerTitle}>QR-kod skaneri</Text>
+              <Text style={styles.headerTitle}>{t('qr.title', 'QR-kod skaneri')}</Text>
             </View>
 
             <TouchableOpacity
@@ -256,7 +311,7 @@ export default function QRScannerScreen({ navigation }: any) {
           </View>
 
           <Text style={styles.topPrompt}>
-            Veb-brauzerdagi QR-kodga kamerani qarating
+            {t('qr.topPrompt', 'Veb-brauzerdagi QR-kodga kamerani qarating')}
           </Text>
         </View>
 
@@ -279,7 +334,7 @@ export default function QRScannerScreen({ navigation }: any) {
             {loading && (
               <View style={styles.loadingMask}>
                 <ActivityIndicator size="large" color="#10b981" />
-                <Text style={styles.loadingLabel}>Tasdiqlanmoqda...</Text>
+                <Text style={styles.loadingLabel}>{t('qr.verifying', 'Tasdiqlanmoqda...')}</Text>
               </View>
             )}
           </Animated.View>
@@ -316,7 +371,7 @@ export default function QRScannerScreen({ navigation }: any) {
                 onPress={() => setScanned(false)}
               >
                 <Feather name="refresh-cw" size={15} color="#fff" />
-                <Text style={styles.rescanText}>Qayta skanerlash</Text>
+                <Text style={styles.rescanText}>{t('qr.rescan', 'Qayta skanerlash')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -324,7 +379,7 @@ export default function QRScannerScreen({ navigation }: any) {
           <View style={styles.helperCard}>
             <Feather name="smartphone" size={16} color="#38bdf8" />
             <Text style={styles.helperText}>
-              ZiyoFlix veb-saytidagi QR-kodni ramka ichiga keltiring — avtomatik tasdiqlanadi
+              {t('qr.helper', 'ZiyoFlix veb-saytidagi QR-kodni ramka ichiga keltiring — avtomatik tasdiqlanadi')}
             </Text>
           </View>
         </View>

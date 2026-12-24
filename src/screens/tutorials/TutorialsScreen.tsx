@@ -1,24 +1,21 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getCourseCategories } from '../../services/apiCourses';
-import { BaseUrlReels } from '../../services/apiService';
+import SmartMediaImage from '../../components/common/SmartMediaImage';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
-
-function resolveMediaUrl(url) {
-  if (!url) return undefined;
-  const s = String(url);
-  if (s.startsWith('http://') || s.startsWith('https://')) return s;
-  return `${BaseUrlReels}${s.startsWith('/') ? '' : '/'}${s}`;
-}
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function TutorialsScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.max(240, width - 32);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -42,7 +39,7 @@ export default function TutorialsScreen() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [language]);
 
   const catSummaries = useMemo(() => {
     return categories.map(c => ({
@@ -69,13 +66,13 @@ export default function TutorialsScreen() {
         }
         ListHeaderComponent={(
           <View style={styles.headerWrap}>
-            <Text style={[styles.hTitle, { color: theme.text }]}>Video Darsliklar</Text>
-            <Text style={[styles.hSubtitle, { color: theme.secondaryText }]}>Professional o'qituvchilar bilan sifatli ta'lim • {categories.reduce((sum, cat) => sum + (cat.course_count || 0), 0)} ta kurs</Text>
+            <Text style={[styles.hTitle, { color: theme.text }]}>{t('course.title')}</Text>
+            <Text style={[styles.hSubtitle, { color: theme.secondaryText }]}>{t('course.subtitle')} • {categories.reduce((sum, cat) => sum + (cat.course_count || 0), 0)} {t('common.coursesCount')}</Text>
 
             <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
               <Feather name="search" color={theme.placeholderText} size={17} />
               <TextInput
-                placeholder="Kategoriya qidirish..."
+                placeholder={t('course.searchCats')}
                 placeholderTextColor={theme.placeholderText}
                 style={[styles.searchInput, { color: theme.inputText }]}
                 value={query}
@@ -93,38 +90,41 @@ export default function TutorialsScreen() {
         keyExtractor={(i) => i.id.toString()}
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 112 }}
         renderItem={({ item }) => {
-          const mediaUri = resolveMediaUrl(item.category_img || item.category_banner);
+          const mediaUri = item.category_img || item.category_banner;
           return (
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => navigation.navigate('CategoryDetail', { category: item })}
               style={styles.catCard}
             >
-              <View style={styles.catImg}>
+              <View style={[styles.catImg, { width: cardWidth, height: 250 }]}>
                 {mediaUri ? (
-                  <ExpoImage
-                    source={{ uri: mediaUri }}
-                    style={styles.catImgFill}
+                  <SmartMediaImage
+                    uri={mediaUri}
+                    width={cardWidth}
+                    height={250}
+                    borderRadius={16}
                     contentFit="cover"
-                    autoplay
                   />
-                ) : null}
-                <LinearGradient colors={["rgba(0,0,0,0.12)", "rgba(0,0,0,0.72)"]} style={styles.catOverlay} />
+                ) : (
+                  <LinearGradient colors={['#064e3b', '#0f172a']} style={StyleSheet.absoluteFillObject} />
+                )}
+                <LinearGradient colors={['rgba(2,6,23,0.04)', 'rgba(2,6,23,0.62)']} style={styles.catOverlay} />
                 <View style={styles.catBody}>
                   <View style={styles.catHeader}>
-                    <Text style={[styles.catTitle, { color: '#e5e7eb' }]}>{item.display_name || item.name}</Text>
-                    <Feather name="chevron-right" color="#94a3b8" size={18} />
+                    <Text style={[styles.catTitle, { color: '#f8fafc' }]}>{item.display_name || item.name}</Text>
+                    <Feather name="chevron-right" color="#cbd5e1" size={18} />
                   </View>
 
                   <Text style={[styles.catDesc, { color: '#cbd5e1' }]} numberOfLines={2}>
-                    {item?.description || 'Tavsif mavjud emas'}
+                    {item?.description || t('common.noDesc')}
                   </Text>
                   <View style={styles.catStatsRow}>
-                    <View style={styles.statRow}><Feather name="film" color="#93c5fd" size={14} /><Text style={[styles.statText, { color: '#cbd5e1' }]}>{item.course_count || 0} ta kurs</Text></View>
+                    <View style={styles.statRow}><Feather name="film" color="#93c5fd" size={14} /><Text style={[styles.statText, { color: '#cbd5e1' }]}>{item.course_count || 0} {t('common.coursesCount')}</Text></View>
                   </View>
                   <View style={styles.catDivider} />
                   <View style={styles.catFooterRow}>
-                    <Text style={[styles.allLevels, { color: '#60a5fa' }]}>Barcha darajalar</Text>
+                    <Text style={[styles.allLevels, { color: '#60a5fa' }]}>{t('course.allLevels')}</Text>
                     <View style={[styles.levelMeter, { backgroundColor: item.color || '#16a34a' }]} />
                   </View>
                 </View>
@@ -135,12 +135,12 @@ export default function TutorialsScreen() {
         ListEmptyComponent={
           loading ? (
             <View style={styles.loadingContainer}>
-              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kategoriyalar yuklanmoqda...</Text>
+              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('course.loadingCats')}</Text>
             </View>
           ) : (
             <View style={styles.emptyContainer}>
               <ExpoImage source={require('../../../assets/loading.gif')} style={styles.loadingGif} contentFit="contain" autoplay />
-              <Text style={{ color: theme.secondaryText }}>Kategoriyalar topilmadi</Text>
+              <Text style={{ color: theme.secondaryText }}>{t('course.noCats')}</Text>
             </View>
           )
         }

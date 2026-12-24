@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   CourseCommentItem,
   getCourseComments,
@@ -56,6 +57,7 @@ export default function CourseFeedbackSection({
   compactHeader?: boolean;
 }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const targetId = mode === 'video' ? videoId : courseId;
 
   const [comments, setComments] = useState<CourseCommentItem[]>([]);
@@ -69,6 +71,8 @@ export default function CourseFeedbackSection({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [ratingBusy, setRatingBusy] = useState(false);
+  const onCountChangeRef = useRef(onCountChange);
+  onCountChangeRef.current = onCountChange;
 
   const loadComments = useCallback(async () => {
     if (!targetId) return;
@@ -88,13 +92,13 @@ export default function CourseFeedbackSection({
         setUserRated(res.user_rating);
         setSelectedStars(res.user_rating);
       }
-      onCountChange?.(res.count);
+      onCountChangeRef.current?.(res.count);
     } catch (e) {
       console.warn('Comments load failed:', e);
     } finally {
       setLoading(false);
     }
-  }, [mode, targetId, onCountChange]);
+  }, [mode, targetId]);
 
   useEffect(() => {
     loadComments();
@@ -163,11 +167,15 @@ export default function CourseFeedbackSection({
           <View style={styles.titleRow}>
             <Feather name="message-square" size={18} color={theme.primary} />
             <Text style={[styles.sectionTitle, { color: theme.text }]}>
-              {mode === 'video' ? 'Video darslik sharhlari' : 'Kurs sharhlari va baholash'}
+              {mode === 'video'
+                ? t('feedback.videoTitle', 'Video darslik sharhlari')
+                : t('feedback.courseTitle', 'Kurs sharhlari va baholash')}
             </Text>
           </View>
           <View style={[styles.countPill, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
-            <Text style={[styles.countText, { color: theme.primary }]}>{count} ta</Text>
+            <Text style={[styles.countText, { color: theme.primary }]}>
+              {count}{t('feedback.countSuffix', ' ta') ? ` ${t('feedback.countSuffix', 'ta')}` : ''}
+            </Text>
           </View>
         </View>
       )}
@@ -179,13 +187,15 @@ export default function CourseFeedbackSection({
               {avgRating > 0 ? avgRating.toFixed(1) : '5.0'}
             </Text>
             <Text style={[styles.ratingSub, { color: theme.secondaryText }]}>
-              O'rtacha baho
+              {t('feedback.avgRating', "O'rtacha baho")}
             </Text>
           </View>
 
           <View style={styles.ratingRight}>
             <Text style={[styles.ratePrompt, { color: theme.secondaryText }]}>
-              {userRated ? `Sizning bahoingiz: ${userRated}/5` : 'Kursni baholang:'}
+              {userRated
+                ? `${t('feedback.yourRating', 'Sizning bahoingiz:')} ${userRated}/5`
+                : t('feedback.rateCourse', 'Kursni baholang:')}
             </Text>
             <View style={styles.starsRow}>
               {[1, 2, 3, 4, 5].map((star) => {
@@ -215,7 +225,7 @@ export default function CourseFeedbackSection({
         {replyTo && (
           <View style={styles.replyBanner}>
             <Text style={[styles.replyText, { color: theme.primary }]} numberOfLines={1}>
-              @{replyTo.user?.username || 'Foydalanuvchi'} ga javob yozilmoqda
+              @{replyTo.user?.username || 'User'} — {t('feedback.replyingTo', 'javob yozilmoqda')}
             </Text>
             <TouchableOpacity onPress={() => setReplyTo(null)}>
               <Feather name="x" size={16} color={theme.secondaryText} />
@@ -227,8 +237,8 @@ export default function CourseFeedbackSection({
           onChangeText={setText}
           placeholder={
             mode === 'video'
-              ? 'Ushbu video darslik haqida savol yoki sharhingizni yozing...'
-              : 'Kurs haqida fikr va sharhingizni yozing...'
+              ? t('feedback.videoPlaceholder', 'Ushbu video darslik haqida savol yoki sharhingizni yozing...')
+              : t('feedback.coursePlaceholder', 'Kurs haqida fikr va sharhingizni yozing...')
           }
           placeholderTextColor={theme.placeholderText}
           multiline
@@ -257,7 +267,7 @@ export default function CourseFeedbackSection({
           ) : (
             <>
               <Feather name="send" size={15} color="#fff" />
-              <Text style={styles.submitBtnText}>Sharh qoldirish</Text>
+              <Text style={styles.submitBtnText}>{t('feedback.submit', 'Sharh qoldirish')}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -270,7 +280,7 @@ export default function CourseFeedbackSection({
         <View style={[styles.emptyBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="message-circle" size={26} color={theme.secondaryText} />
           <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
-            Hali sharhlar yo'q. Birinchi bo'lib fikr bildiring!
+            {t('feedback.empty', "Hali sharhlar yo'q. Birinchi bo'lib fikr bildiring!")}
           </Text>
         </View>
       ) : (
@@ -324,7 +334,7 @@ export default function CourseFeedbackSection({
 
                 <TouchableOpacity onPress={() => setReplyTo(item)} style={styles.replyBtn}>
                   <Feather name="corner-up-left" size={13} color={theme.primary} />
-                  <Text style={[styles.replyBtnText, { color: theme.primary }]}>Javob berish</Text>
+                  <Text style={[styles.replyBtnText, { color: theme.primary }]}>{t('feedback.reply', 'Javob berish')}</Text>
                 </TouchableOpacity>
 
                 {Array.isArray(item.replies) && item.replies.length > 0 && (

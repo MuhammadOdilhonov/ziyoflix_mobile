@@ -63,6 +63,16 @@ const MONTHLY_MILESTONES = [
   { id: '12m', days: 365, title: '12 oy' },
 ];
 
+const GROWTH_STAGE_META = [
+  { minDays: 0, label: "Urug'" },
+  { minDays: 1, label: 'Niholcha' },
+  { minDays: 3, label: "Ko'chat" },
+  { minDays: 5, label: 'Yosh daraxt' },
+  { minDays: 10, label: 'Katta daraxt' },
+  { minDays: 15, label: 'Gullagan daraxt' },
+  { minDays: 20, label: 'Oltin daraxt' },
+];
+
 const FREEZE_PACKS = [
   { id: 'f1', qty: 1, cost: 150, title: '1 dona muz', badge: 'Start' },
   { id: 'f3', qty: 3, cost: 400, title: '3 dona muz', badge: '-11%' },
@@ -89,6 +99,8 @@ export default function ActivityScreen() {
   const [streakDays, setStreakDays] = useState(0);
   const [totalXp, setTotalXp] = useState(0);
   const [walletBalance, setWalletBalance] = useState(0);
+  const [previewStage, setPreviewStage] = useState<number | null>(null);
+  const [previewTargetDays, setPreviewTargetDays] = useState<number | null>(null);
   const [freezeState, setFreezeState] = useState<FreezeState>({
     freezes: 0,
     frozenDays: [],
@@ -296,14 +308,85 @@ export default function ActivityScreen() {
 
           <View style={styles.heroDivider} />
 
-          <View style={styles.heroSideCol}>
-            <GrowingStreakTree stage={stageInfo.stage} size={92} />
-            <Text style={styles.heroTreeTitle}>{stageInfo.label}</Text>
-            <View style={styles.stagePill}>
-              <Feather name="trending-up" size={11} color="#fde047" />
-              <Text style={styles.stagePillText}>Keyingi: {stageInfo.nextMilestoneLabel}</Text>
-            </View>
-          </View>
+          {(() => {
+            const activeStage = previewStage ?? stageInfo.stage;
+            const stageMeta = GROWTH_STAGE_META[Math.max(0, Math.min(6, activeStage))];
+            const isPreviewing = previewStage !== null && previewStage !== stageInfo.stage;
+            const targetDays = previewTargetDays ?? (isPreviewing ? stageMeta.minDays : stageInfo.targetDays);
+            const stageRatio = targetDays > 0 ? Math.min(1, streakDays / targetDays) : 1;
+            const remaining = Math.max(0, targetDays - streakDays);
+
+            return (
+              <View style={styles.heroSideCol}>
+                <View style={styles.treeControlsRow}>
+                  <TouchableOpacity
+                    disabled={activeStage <= 0}
+                    onPress={() => {
+                      const next = Math.max(0, activeStage - 1);
+                      setPreviewStage(next === stageInfo.stage ? null : next);
+                      setPreviewTargetDays(next === stageInfo.stage ? null : GROWTH_STAGE_META[next].minDays);
+                    }}
+                    style={[styles.treeStepBtn, activeStage <= 0 && { opacity: 0.35 }]}
+                  >
+                    <Feather name="chevron-left" size={16} color="#f8fafc" />
+                  </TouchableOpacity>
+
+                  <GrowingStreakTree stage={activeStage} size={86} />
+
+                  <TouchableOpacity
+                    disabled={activeStage >= 6}
+                    onPress={() => {
+                      const next = Math.min(6, activeStage + 1);
+                      setPreviewStage(next === stageInfo.stage ? null : next);
+                      setPreviewTargetDays(next === stageInfo.stage ? null : GROWTH_STAGE_META[next].minDays);
+                    }}
+                    style={[styles.treeStepBtn, activeStage >= 6 && { opacity: 0.35 }]}
+                  >
+                    <Feather name="chevron-right" size={16} color="#f8fafc" />
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.heroTreeTitle}>{stageMeta.label}</Text>
+
+                <View style={styles.stagePillsWrap}>
+                  <View style={styles.stagePill}>
+                    <Feather name="trending-up" size={11} color="#fde047" />
+                    <Text style={styles.stagePillText}>
+                      {isPreviewing
+                        ? `Ko'rish: ${targetDays} kun`
+                        : `Keyingi: ${stageInfo.nextMilestoneLabel}`}
+                    </Text>
+                  </View>
+                  {isPreviewing && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setPreviewStage(null);
+                        setPreviewTargetDays(null);
+                      }}
+                      style={styles.resetStagePill}
+                    >
+                      <Feather name="rotate-ccw" size={10} color="#fff" />
+                      <Text style={styles.resetStageText}>Hozirgi</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                <View style={styles.treeProgressWrap}>
+                  <View style={styles.treeProgressHead}>
+                    <Text style={styles.treeProgressMeta}>
+                      {remaining === 0 ? '✓ Ochilgan' : `${remaining} kun qoldi`}
+                    </Text>
+                    <Text style={styles.treeProgressMeta}>
+                      {Math.min(streakDays, targetDays)}/{targetDays}
+                    </Text>
+                  </View>
+                  <View style={styles.treeProgressTrack}>
+                    <View style={[styles.treeProgressFill, { width: `${Math.round(stageRatio * 100)}%` }]} />
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
         </LinearGradient>
 
         {/* 2x2 Bento Stats Grid ("Faolligingiz") — Single-line Non-wrapping Values */}
@@ -403,27 +486,46 @@ export default function ActivityScreen() {
             <View style={styles.milestoneGrid}>
               {GROWTH_MILESTONES.map((m) => {
                 const unlocked = streakDays >= m.days;
+                const isSelected = previewTargetDays === m.days;
                 return (
-                  <View key={m.id} style={styles.milestoneItem}>
+                  <TouchableOpacity
+                    key={m.id}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      const nextStage = getTreeGrowthStage(m.days).stage;
+                      if (isSelected) {
+                        setPreviewStage(null);
+                        setPreviewTargetDays(null);
+                      } else {
+                        setPreviewStage(nextStage);
+                        setPreviewTargetDays(m.days);
+                      }
+                    }}
+                    style={styles.milestoneItem}
+                  >
                     <View
                       style={[
                         styles.milestoneBadgeCircle,
                         {
-                          backgroundColor: unlocked ? 'rgba(16, 185, 129, 0.18)' : theme.background,
-                          borderColor: unlocked ? '#10b981' : theme.border,
+                          backgroundColor: isSelected
+                            ? 'rgba(56, 189, 248, 0.24)'
+                            : unlocked
+                              ? 'rgba(16, 185, 129, 0.18)'
+                              : theme.background,
+                          borderColor: isSelected ? '#38bdf8' : unlocked ? '#10b981' : theme.border,
                         },
                       ]}
                     >
                       <Ionicons
                         name={unlocked ? 'leaf' : 'lock-closed-outline'}
                         size={20}
-                        color={unlocked ? '#10b981' : theme.placeholderText}
+                        color={isSelected ? '#38bdf8' : unlocked ? '#10b981' : theme.placeholderText}
                       />
                     </View>
-                    <Text style={[styles.milestoneLabel, { color: unlocked ? theme.text : theme.secondaryText }]}>
+                    <Text style={[styles.milestoneLabel, { color: unlocked || isSelected ? theme.text : theme.secondaryText }]}>
                       {m.title}
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -832,4 +934,64 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayNumber: { fontSize: 13, fontWeight: '800' },
+  treeControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  treeStepBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stagePillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  resetStagePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(56, 189, 248, 0.25)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  resetStageText: {
+    color: '#fff',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  treeProgressWrap: {
+    width: '100%',
+    gap: 4,
+    marginTop: 2,
+  },
+  treeProgressHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  treeProgressMeta: {
+    color: '#cbd5e1',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  treeProgressTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    overflow: 'hidden',
+  },
+  treeProgressFill: {
+    height: '100%',
+    borderRadius: 3,
+    backgroundColor: '#34d399',
+  },
 });

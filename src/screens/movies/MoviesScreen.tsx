@@ -1,6 +1,6 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, TextInput, SafeAreaView, ActivityIndicator, Alert, Image, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, SafeAreaView, ActivityIndicator, Alert, Image, RefreshControl } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { getCategories } from '../../services/apiMovies';
 import { useNavigation } from '@react-navigation/native';
@@ -68,11 +68,12 @@ export default function MoviesScreen() {
         contentContainerStyle={{ paddingBottom: 24, gap: 12, paddingHorizontal: 16 }}
         renderItem={({ item }) => (
           <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('MovieCategory', { categorySlug: item.slug, title: item.name })}>
-            <ImageBackground
-              source={{ uri: item.category_img || item.category_banner || `https://picsum.photos/seed/mc-${item.id}/900/600` }}
-              style={styles.catImg}
-              imageStyle={{ borderRadius: 16 }}
-            >
+            <View style={styles.catImg}>
+              <Image
+                source={{ uri: item.category_img || item.category_banner || `https://picsum.photos/seed/mc-${item.id}/900/600` }}
+                style={[StyleSheet.absoluteFillObject, { borderRadius: 16 }]}
+                resizeMode="cover"
+              />
               <View style={styles.overlay} />
               <View style={[styles.body, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}>
                 <Text style={[styles.cardTitle, { color: theme.text }]}>{item.name}</Text>
@@ -82,7 +83,7 @@ export default function MoviesScreen() {
                     : item.description
                   : 'Tavsif mavjud emas'}</Text>
               </View>
-            </ImageBackground>
+            </View>
           </TouchableOpacity>
         )}
         ListEmptyComponent={

@@ -11,15 +11,17 @@ import {
   Modal,
   ScrollView,
   Pressable,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getCoursesByCategory, getCourseCategories, getLanguages } from '../../services/apiCourses';
-import { BaseUrlReels } from '../../services/apiService';
+import SmartMediaImage from '../../components/common/SmartMediaImage';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 const levelOptions = [
   { id: 'all', name: 'Barchasi' },
@@ -27,13 +29,6 @@ const levelOptions = [
   { id: 'intermediate', name: "O'rta" },
   { id: 'advanced', name: 'Yuqori' },
 ];
-
-function resolveMediaUrl(url) {
-  if (!url) return undefined;
-  const s = String(url);
-  if (s.startsWith('http://') || s.startsWith('https://')) return s;
-  return `${BaseUrlReels}${s.startsWith('/') ? '' : '/'}${s}`;
-}
 
 function getLevelMeta(level) {
   switch (level) {
@@ -50,6 +45,9 @@ function getLevelMeta(level) {
 
 export default function CategoryDetailScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
+  const { width } = useWindowDimensions();
+  const bannerWidth = Math.max(260, width - 32);
   const route = useRoute();
   const navigation = useNavigation();
   const { category } = route.params || {};
@@ -97,7 +95,7 @@ export default function CategoryDetailScreen() {
 
   useEffect(() => {
     loadCourses();
-  }, [category?.slug]);
+  }, [category?.slug, language]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -135,13 +133,20 @@ export default function CategoryDetailScreen() {
     [courses],
   );
 
-  const heroBannerUri = resolveMediaUrl(categoryInfo?.category_banner || categoryInfo?.category_img);
+  const heroBannerUri = categoryInfo?.category_banner || null;
   const catColor = categoryInfo?.color || '#10b981';
   const descriptionText = categoryInfo?.description || "Ushbu yo'nalishdagi sifatli video darsliklar bilan bilimlaringizni oshiring.";
 
-  const selectedLevelLabel = levelOptions.find((l) => l.id === selectedLevel)?.name || 'Barchasi';
+  const selectedLevelLabel =
+    selectedLevel === 'beginner'
+      ? t('course.beginner')
+      : selectedLevel === 'intermediate'
+        ? t('course.intermediate')
+        : selectedLevel === 'advanced'
+          ? t('course.advanced')
+          : t('course.allLevels');
   const selectedLangObj = languages.find((l) => String(l.id) === String(selectedLanguage));
-  const selectedLangLabel = selectedLangObj ? selectedLangObj.name : 'Barcha tillar';
+  const selectedLangLabel = selectedLangObj ? selectedLangObj.name : t('course.allLangs');
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
@@ -174,27 +179,28 @@ export default function CategoryDetailScreen() {
         }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
-            {/* Taller GIF Hero Banner with Text & Stats Inside */}
-            <View style={[styles.heroCard, { borderColor: theme.border }]}>
+            {/* Hero Banner: Category Banner ONLY (never card gif), bright and explicit size */}
+            <View style={[styles.heroCard, { width: bannerWidth, height: 245, borderColor: theme.border }]}>
               {heroBannerUri ? (
-                <ExpoImage
-                  source={{ uri: heroBannerUri }}
-                  style={styles.heroMediaFill}
+                <SmartMediaImage
+                  uri={heroBannerUri}
+                  width={bannerWidth}
+                  height={245}
+                  borderRadius={22}
                   contentFit="cover"
-                  autoplay
                 />
               ) : (
                 <LinearGradient colors={['#064e3b', '#0f172a']} style={styles.heroMediaFill} />
               )}
 
               <LinearGradient
-                colors={['rgba(2, 6, 23, 0.28)', 'rgba(2, 6, 23, 0.68)', 'rgba(2, 6, 23, 0.94)']}
-                style={styles.heroGradientOverlay}
+                colors={['rgba(2, 6, 23, 0.08)', 'rgba(2, 6, 23, 0.45)', 'rgba(2, 6, 23, 0.84)']}
+                style={[styles.heroGradientOverlay, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: bannerWidth, height: 245 }]}
               >
                 <View style={styles.heroTopRow}>
                   <View style={[styles.catColorPill, { backgroundColor: `${catColor}2e`, borderColor: `${catColor}66` }]}>
                     <Feather name="layers" size={12} color={catColor} />
-                    <Text style={[styles.catColorText, { color: '#f8fafc' }]}>Yo'nalish</Text>
+                    <Text style={[styles.catColorText, { color: '#f8fafc' }]}>{t('course.direction')}</Text>
                   </View>
 
                   {!!descriptionText && (
@@ -203,37 +209,37 @@ export default function CategoryDetailScreen() {
                       style={styles.expandInfoBtn}
                     >
                       <Feather name="maximize-2" size={12} color="#e2e8f0" />
-                      <Text style={styles.expandInfoText}>Batafsil</Text>
+                      <Text style={styles.expandInfoText}>{t('home.details')}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
 
                 <View style={styles.heroBottomInfo}>
                   <Text style={styles.heroTitle} numberOfLines={2}>
-                    {categoryInfo?.display_name || categoryInfo?.name || 'Kategoriya'}
+                    {categoryInfo?.display_name || categoryInfo?.name || t('course.direction')}
                   </Text>
 
                   <TouchableOpacity activeOpacity={0.8} onPress={() => setDescModalOpen(true)}>
                     <Text style={styles.heroDesc} numberOfLines={3}>
                       {descriptionText}
                     </Text>
-                    <Text style={styles.readMoreHint}>To'liq o'qish uchun bosing ›</Text>
+                    <Text style={styles.readMoreHint}>{t('course.readMore')}</Text>
                   </TouchableOpacity>
 
                   <View style={styles.heroStatsRow}>
                     <View style={styles.heroStatPill}>
                       <Feather name="film" size={12} color="#38bdf8" />
                       <Text style={styles.heroStatText}>
-                        {categoryInfo?.course_count ?? courses.length} ta kurs
+                        {categoryInfo?.course_count ?? courses.length} {t('common.coursesCount')}
                       </Text>
                     </View>
                     <View style={styles.heroStatPill}>
                       <Feather name="users" size={12} color="#10b981" />
-                      <Text style={styles.heroStatText}>{totalStudents} o'quvchi</Text>
+                      <Text style={styles.heroStatText}>{totalStudents} {t('common.students')}</Text>
                     </View>
                     <View style={styles.heroStatPill}>
                       <Feather name="award" size={12} color="#facc15" />
-                      <Text style={styles.heroStatText}>Sertifikatli</Text>
+                      <Text style={styles.heroStatText}>{t('course.certified')}</Text>
                     </View>
                   </View>
                 </View>
@@ -244,7 +250,7 @@ export default function CategoryDetailScreen() {
             <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
               <Feather name="search" size={17} color={theme.placeholderText} />
               <TextInput
-                placeholder="Kurs qidirish..."
+                placeholder={t('course.searchCourses')}
                 placeholderTextColor={theme.placeholderText}
                 style={[styles.searchInput, { color: theme.inputText }]}
                 value={q}
@@ -273,7 +279,7 @@ export default function CategoryDetailScreen() {
                 <View style={styles.selectLeft}>
                   <Feather name="sliders" size={14} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.selectCaption, { color: theme.secondaryText }]}>Status / Daraja</Text>
+                    <Text style={[styles.selectCaption, { color: theme.secondaryText }]}>{t('course.levelStatus')}</Text>
                     <Text style={[styles.selectVal, { color: theme.text }]} numberOfLines={1}>
                       {selectedLevelLabel}
                     </Text>
@@ -296,7 +302,7 @@ export default function CategoryDetailScreen() {
                 <View style={styles.selectLeft}>
                   <Feather name="globe" size={14} color="#38bdf8" />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.selectCaption, { color: theme.secondaryText }]}>Til</Text>
+                    <Text style={[styles.selectCaption, { color: theme.secondaryText }]}>{t('course.language')}</Text>
                     <Text style={[styles.selectVal, { color: theme.text }]} numberOfLines={1}>
                       {selectedLangLabel}
                     </Text>
@@ -308,7 +314,7 @@ export default function CategoryDetailScreen() {
           </View>
         }
         renderItem={({ item }) => {
-          const thumbUri = resolveMediaUrl(item.thumbnail || item.cover);
+          const thumbUri = item.thumbnail || item.cover;
           const lvl = getLevelMeta(item.level || item.difficulty);
           const isFree = item.is_free || !item.price || Number(item.price) === 0;
           const langName = item.display_language || item.language_info?.name;
@@ -319,13 +325,13 @@ export default function CategoryDetailScreen() {
               onPress={() => navigation.navigate('CourseDetail', { courseSlug: item.slug, courseId: item.id })}
               style={[styles.courseCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
             >
-              <View style={styles.thumbWrap}>
+              <View style={[styles.thumbWrap, { width: bannerWidth, height: 175 }]}>
                 {thumbUri ? (
-                  <ExpoImage
-                    source={{ uri: thumbUri }}
-                    style={styles.thumbImg}
+                  <SmartMediaImage
+                    uri={thumbUri}
+                    width={bannerWidth}
+                    height={175}
                     contentFit="cover"
-                    autoplay
                   />
                 ) : (
                   <LinearGradient colors={['#0f172a', '#1e293b']} style={styles.thumbImg} />
@@ -335,7 +341,7 @@ export default function CategoryDetailScreen() {
                   {item.is_purchased ? (
                     <View style={styles.purchasedBadge}>
                       <Feather name="check-circle" size={11} color="#fff" />
-                      <Text style={styles.purchasedBadgeText}>Sotib olingan</Text>
+                      <Text style={styles.purchasedBadgeText}>{t('course.purchased')}</Text>
                     </View>
                   ) : (
                     <View />

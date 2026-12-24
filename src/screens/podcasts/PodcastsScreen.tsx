@@ -16,6 +16,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   demoPodcasts,
   getContinueWatchingPodcasts,
@@ -28,6 +29,7 @@ import {
 
 export default function PodcastsScreen() {
   const { theme, isDarkMode } = useTheme();
+  const { t, language } = useLanguage();
   const navigation = useNavigation<any>();
 
   const [podcasts, setPodcasts] = useState<Podcast[]>([]);
@@ -61,7 +63,7 @@ export default function PodcastsScreen() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, language]);
 
   const sourceList = useMemo(() => {
     if (podcasts.length > 0) return podcasts;
@@ -116,10 +118,10 @@ export default function PodcastsScreen() {
           <View style={styles.badgeTopRow}>
             <View style={[styles.formatPill, { backgroundColor: 'rgba(16,185,129,0.92)' }]}>
               <Feather name="play-circle" size={11} color="#fff" />
-              <Text style={styles.pillText}>Video podkast</Text>
+              <Text style={styles.pillText}>{t('podcasts.videoBadge')}</Text>
             </View>
             <View style={styles.typePill}>
-              <Text style={styles.pillText}>{item.type === 'series' ? `${epCount} qism` : 'Yakka'}</Text>
+              <Text style={styles.pillText}>{item.type === 'series' ? `${epCount} ${t('podcasts.episodesSuffix')}` : t('podcasts.single')}</Text>
             </View>
           </View>
         </View>
@@ -178,11 +180,11 @@ export default function PodcastsScreen() {
           <View style={styles.headerBlock}>
             <View style={[styles.eyebrowPill, { backgroundColor: isDarkMode ? 'rgba(6,182,212,0.14)' : 'rgba(16,185,129,0.12)' }]}>
               <Feather name="video" size={12} color={theme.primary} />
-              <Text style={[styles.eyebrowText, { color: theme.primary }]}>ZIYOFLIX VIDEO PODKASTLARI</Text>
+              <Text style={[styles.eyebrowText, { color: theme.primary }]}>{t('podcasts.eyebrow')}</Text>
             </View>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Podkastlar</Text>
+            <Text style={[styles.pageTitle, { color: theme.text }]}>{t('podcasts.title')}</Text>
             <Text style={[styles.pageSubtitle, { color: theme.secondaryText }]}>
-              Mavzuni tanlang va video podkastlarni tomosha qiling.
+              {t('podcasts.subtitle')}
             </Text>
 
             <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
@@ -190,7 +192,7 @@ export default function PodcastsScreen() {
               <TextInput
                 value={search}
                 onChangeText={setSearch}
-                placeholder="Podkast qidirish..."
+                placeholder={t('podcasts.search')}
                 placeholderTextColor={theme.placeholderText}
                 style={[styles.searchInput, { color: theme.inputText }]}
               />
@@ -204,9 +206,9 @@ export default function PodcastsScreen() {
             {/* Type Filter Chips */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
               {[
-                { key: '', label: 'Barcha turlar', onPress: () => setTypeFilter(''), active: typeFilter === '' },
-                { key: 'series', label: 'Qismli', onPress: () => setTypeFilter(typeFilter === 'series' ? '' : 'series'), active: typeFilter === 'series' },
-                { key: 'single', label: 'Yakka', onPress: () => setTypeFilter(typeFilter === 'single' ? '' : 'single'), active: typeFilter === 'single' },
+                { key: '', label: t('podcasts.allTypes'), onPress: () => setTypeFilter(''), active: typeFilter === '' },
+                { key: 'series', label: t('podcasts.series'), onPress: () => setTypeFilter(typeFilter === 'series' ? '' : 'series'), active: typeFilter === 'series' },
+                { key: 'single', label: t('podcasts.single'), onPress: () => setTypeFilter(typeFilter === 'single' ? '' : 'single'), active: typeFilter === 'single' },
               ].map((chip) => (
                 <TouchableOpacity
                   key={chip.key || 'all'}
@@ -240,7 +242,7 @@ export default function PodcastsScreen() {
                   ]}
                 >
                   <Text style={[styles.filterChipText, { color: !selectedCategory ? '#ffffff' : theme.secondaryText }]}>
-                    Barchasi
+                    {t('common.all')}
                   </Text>
                 </TouchableOpacity>
                 {categories.map((cat) => {

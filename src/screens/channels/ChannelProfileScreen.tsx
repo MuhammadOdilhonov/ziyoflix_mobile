@@ -19,6 +19,7 @@ import Feather from '@expo/vector-icons/Feather';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getChannelAbout, getChannelCourses, getChannelReels, subscribeChannel, unsubscribeChannel, getSubscriptionStatus } from '../../services/apiChannels';
 import { getPodcasts, resolvePodcastMedia } from '../../services/apiPodcasts';
 import { checkLogin } from '../../utils/authUtils';
@@ -27,6 +28,7 @@ const { width } = Dimensions.get('window');
 
 export default function ChannelProfileScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route = useRoute();
@@ -57,7 +59,7 @@ export default function ChannelProfileScreen() {
       loadChannelCourses(); // Auto-load videos on entry
       checkSubscriptionStatus();
     }
-  }, [channel?.slug]);
+  }, [channel?.slug, language]);
 
   const checkSubscriptionStatus = async () => {
     try {
@@ -201,19 +203,19 @@ export default function ChannelProfileScreen() {
   const renderVideosTab = () => (
     <View style={styles.tabContent}>
       <Text style={[styles.tabTitle, { color: theme.text }]}>
-        Video darsliklari ({channelCourses.length})
+        {t('tabs.courses')} ({channelCourses.length})
       </Text>
 
       {coursesLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Yuklanmoqda...</Text>
+          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('common.loading')}</Text>
         </View>
       ) : channelCourses.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Feather name="video-off" size={48} color={theme.placeholderText} />
           <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
-            Hozircha video darsliklar yo'q
+            {t('common.empty')}
           </Text>
         </View>
       ) : (
@@ -258,7 +260,7 @@ export default function ChannelProfileScreen() {
                   {course.title}
                 </Text>
                 <Text style={[styles.videoMeta, { color: theme.secondaryText }]} numberOfLines={2}>
-                  {course.description || 'Tavsif mavjud emas'}
+                  {course.description || t('common.noDesc')}
                 </Text>
 
                 <View style={styles.courseStatsRow}>
@@ -271,7 +273,7 @@ export default function ChannelProfileScreen() {
                   <View style={styles.courseStatItem}>
                     <Feather name="book" size={12} color="#3b82f6" />
                     <Text style={[styles.courseStat, { color: theme.secondaryText }]}>
-                      {course.lessons_count || 0} dars
+                      {course.lessons_count || 0} {t('common.lessons')}
                     </Text>
                   </View>
                   <View style={styles.courseStatItem}>
@@ -285,11 +287,11 @@ export default function ChannelProfileScreen() {
                 <View style={styles.coursePriceRow}>
                   {course.is_free ? (
                     <Text style={[styles.courseFreeText, { color: '#22c55e' }]}>
-                      Bepul
+                      {t('common.free')}
                     </Text>
                   ) : (
                     <Text style={[styles.coursePrice, { color: '#22c55e' }]}>
-                      {course.price ? `${course.price} FixCoin` : 'Narx ko\'rsatilmagan'}
+                      {course.price ? `${course.price} FixCoin` : t('common.paid')}
                     </Text>
                   )}
 
@@ -374,13 +376,13 @@ export default function ChannelProfileScreen() {
       {podcastsLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Yuklanmoqda...</Text>
+          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('common.loading')}</Text>
         </View>
       ) : channelPodcasts.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Feather name="video" size={48} color={theme.placeholderText} />
           <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
-            Hozircha podkastlar yo'q
+            {t('common.empty')}
           </Text>
         </View>
       ) : (
@@ -424,12 +426,12 @@ export default function ChannelProfileScreen() {
 
     return (
       <View style={styles.tabContent}>
-        <Text style={[styles.tabTitle, { color: theme.text }]}>Haqida</Text>
+        <Text style={[styles.tabTitle, { color: theme.text }]}>{t('channelDetail.aboutTab', 'Haqida')}</Text>
 
         {loading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Yuklanmoqda...</Text>
+            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('common.loading')}</Text>
           </View>
         ) : (
           <>
@@ -462,18 +464,18 @@ export default function ChannelProfileScreen() {
             <View style={[styles.aboutSection, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <View style={styles.aboutHeader}>
                 <MaterialIcons name="info" size={20} color="#8b5cf6" />
-                <Text style={[styles.aboutSectionTitle, { color: theme.text }]}>Kanal Ma'lumotlari</Text>
+                <Text style={[styles.aboutSectionTitle, { color: theme.text }]}>{t('channelDetail.infoTitle', "Kanal Ma'lumotlari")}</Text>
               </View>
               <View style={styles.aboutInfoGrid}>
                 <View style={styles.aboutInfoItem}>
-                  <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>Yaratilgan sana:</Text>
+                  <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>{t('channelDetail.createdAt', 'Yaratilgan sana:')}</Text>
                   <Text style={[styles.aboutInfoValue, { color: theme.text }]}>
-                    {aboutData.created_at ? new Date(aboutData.created_at).toLocaleDateString('uz-UZ') : '- Ma\'lumot berilmagan'}
+                    {aboutData.created_at ? new Date(aboutData.created_at).toLocaleDateString('uz-UZ') : t('channelDetail.noInfo', "- Ma'lumot berilmagan")}
                   </Text>
                 </View>
                 {(aboutData.location_city || aboutData.location_country) && (
                   <View style={styles.aboutInfoItem}>
-                    <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>Joylashuv:</Text>
+                    <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>{t('channelDetail.location', 'Joylashuv:')}</Text>
                     <Text style={[styles.aboutInfoValue, { color: theme.text }]}>
                       {[aboutData.location_city, aboutData.location_country].filter(Boolean).join(', ')}
                     </Text>
@@ -481,15 +483,15 @@ export default function ChannelProfileScreen() {
                 )}
                 {aboutData.years_experience != null && (
                   <View style={styles.aboutInfoItem}>
-                    <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>Tajriba:</Text>
+                    <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>{t('channelDetail.experience', 'Tajriba:')}</Text>
                     <Text style={[styles.aboutInfoValue, { color: theme.text }]}>
-                      {aboutData.years_experience} yil
+                      {aboutData.years_experience} {t('channelDetail.yearsSuffix', 'yil')}
                     </Text>
                   </View>
                 )}
                 {aboutData.rating_avg != null && (
                   <View style={styles.aboutInfoItem}>
-                    <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>Reyting:</Text>
+                    <Text style={[styles.aboutInfoLabel, { color: theme.secondaryText }]}>{t('channelDetail.ratingLabel', 'Reyting:')}</Text>
                     <Text style={[styles.aboutInfoValue, { color: theme.text }]}>
                       {aboutData.rating_avg}
                     </Text>
@@ -502,7 +504,7 @@ export default function ChannelProfileScreen() {
               <View style={[styles.aboutSection, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                 <View style={styles.aboutHeader}>
                   <MaterialIcons name="link" size={20} color="#8b5cf6" />
-                  <Text style={[styles.aboutSectionTitle, { color: theme.text }]}>Ijtimoiy tarmoqlar</Text>
+                  <Text style={[styles.aboutSectionTitle, { color: theme.text }]}>{t('channelDetail.socialLinks', 'Ijtimoiy tarmoqlar')}</Text>
                 </View>
                 <View style={styles.socialLinks}>
                   {aboutData.telegram && (
@@ -541,7 +543,7 @@ export default function ChannelProfileScreen() {
               <View style={[styles.aboutSection, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                 <View style={styles.aboutHeader}>
                   <MaterialIcons name="link" size={20} color="#8b5cf6" />
-                  <Text style={[styles.aboutSectionTitle, { color: theme.text }]}>Ijtimoiy tarmoqlar</Text>
+                  <Text style={[styles.aboutSectionTitle, { color: theme.text }]}>{t('channelDetail.socialLinks', 'Ijtimoiy tarmoqlar')}</Text>
                 </View>
                 <Text style={[styles.aboutText, { color: theme.secondaryText }]}>
                   - Ma'lumot berilmagan
@@ -555,11 +557,11 @@ export default function ChannelProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-      {/* Floating back button below status bar cleanly inside top banner */}
-      <View style={[styles.header, { top: Math.max(insets.top, 12) + 14 }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
+      {/* Floating back button inside full-bleed top banner */}
+      <View style={[styles.header, { top: Math.max(insets.top, 10) + 6 }]}>
         <TouchableOpacity
-          style={[styles.backBtn, { backgroundColor: 'rgba(2, 6, 23, 0.65)' }]}
+          style={[styles.backBtn, { backgroundColor: 'rgba(2, 6, 23, 0.56)' }]}
           onPress={() => navigation.goBack()}
         >
           <Feather name="arrow-left" size={22} color="#fff" />
@@ -567,19 +569,19 @@ export default function ChannelProfileScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Banner positioned below top status bar so banner artwork isn't cropped */}
-        <View style={styles.bannerContainer}>
+        {/* Full-bleed banner sticking to top, left, and right edges */}
+        <View style={[styles.bannerContainer, { height: 175 + Math.max(insets.top, 12) }]}>
           <Image
             source={{ uri: channel.banner || channel.avatar }}
             style={styles.banner}
           />
           <LinearGradient
-            colors={['transparent', theme.background]}
+            colors={['transparent', 'rgba(11,18,32,0.45)', theme.background]}
             style={styles.bannerGradient}
           />
         </View>
 
-        {/* Avatar */}
+        {/* Centered Avatar overlapping halfway above the bottom edge of the banner */}
         <View style={styles.avatarContainer}>
           <View style={[styles.avatarWrapper, { backgroundColor: theme.background }]}>
             <Image source={{ uri: channel.avatar }} style={styles.avatar} />
@@ -607,7 +609,7 @@ export default function ChannelProfileScreen() {
               {channel.featured && (
                 <View style={[styles.badgeChip, { borderColor: '#f59e0b' }]}>
                   <Feather name="star" size={12} color="#f59e0b" />
-                  <Text style={[styles.badgeChipText, { color: '#fcd34d' }]}>Tanlangan</Text>
+                  <Text style={[styles.badgeChipText, { color: '#fcd34d' }]}>{t('channelDetail.featured', 'Tanlangan')}</Text>
                 </View>
               )}
             </View>
@@ -617,19 +619,19 @@ export default function ChannelProfileScreen() {
           <View style={styles.statsGrid}>
             <View style={[styles.statBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Text style={[styles.statValue, { color: theme.text }]}>{channel.subscriber_count || 0}</Text>
-              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>obunachi</Text>
+              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>{t('channelDetail.subscriberStat', 'obunachi')}</Text>
             </View>
             <View style={[styles.statBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Text style={[styles.statValue, { color: theme.text }]}>{channel.videos_count || 0}</Text>
-              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>video</Text>
+              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>{t('channelDetail.videoStat', 'video')}</Text>
             </View>
             <View style={[styles.statBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Text style={[styles.statValue, { color: theme.text }]}>{channel.reels_count || 0}</Text>
-              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>reels</Text>
+              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>{t('channelDetail.reelsStat', 'reels')}</Text>
             </View>
             <View style={[styles.statBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Text style={[styles.statValue, { color: theme.text }]}>{channel.rating_avg || 0.0}</Text>
-              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>reyting</Text>
+              <Text style={[styles.statLabel, { color: theme.secondaryText }]}>{t('channelDetail.ratingStat', 'reyting')}</Text>
             </View>
           </View>
 
@@ -648,7 +650,7 @@ export default function ChannelProfileScreen() {
                 <ActivityIndicator size="small" color={isSubscribed ? theme.text : '#fff'} />
               ) : (
                 <Text style={[styles.subscribeBtnText, { color: isSubscribed ? theme.text : '#fff' }]}>
-                  {isSubscribed ? 'Obunadasiz' : 'Obuna bo\'lish'}
+                  {isSubscribed ? t('home.subscribed') : t('home.subscribe')}
                 </Text>
               )}
             </TouchableOpacity>
@@ -670,7 +672,7 @@ export default function ChannelProfileScreen() {
           >
             <Feather name="video" size={16} color={activeTab === 'videos' ? '#22c55e' : theme.secondaryText} />
             <Text style={[styles.tabText, { color: activeTab === 'videos' ? '#22c55e' : theme.secondaryText }]}>
-              Darslar
+              {t('channelDetail.lessonsTab', 'Darslar')}
             </Text>
           </TouchableOpacity>
 
@@ -680,7 +682,7 @@ export default function ChannelProfileScreen() {
           >
             <Feather name="video" size={16} color={activeTab === 'podcasts' ? '#22c55e' : theme.secondaryText} />
             <Text style={[styles.tabText, { color: activeTab === 'podcasts' ? '#22c55e' : theme.secondaryText }]}>
-              Podkast
+              {t('channelDetail.podcastsTab', 'Podkast')}
             </Text>
           </TouchableOpacity>
 
@@ -690,7 +692,7 @@ export default function ChannelProfileScreen() {
           >
             <Feather name="film" size={16} color={activeTab === 'reels' ? '#22c55e' : theme.secondaryText} />
             <Text style={[styles.tabText, { color: activeTab === 'reels' ? '#22c55e' : theme.secondaryText }]}>
-              Reels
+              {t('channelDetail.reelsTab', 'Reels')}
             </Text>
           </TouchableOpacity>
 
@@ -700,7 +702,7 @@ export default function ChannelProfileScreen() {
           >
             <Feather name="info" size={16} color={activeTab === 'about' ? '#22c55e' : theme.secondaryText} />
             <Text style={[styles.tabText, { color: activeTab === 'about' ? '#22c55e' : theme.secondaryText }]}>
-              Haqida
+              {t('channelDetail.aboutTab', 'Haqida')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -744,11 +746,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bannerContainer: {
-    marginTop: 8,
-    marginHorizontal: 12,
-    borderRadius: 18,
+    width: '100%',
+    height: 185,
+    marginTop: 0,
+    marginHorizontal: 0,
+    borderRadius: 0,
     overflow: 'hidden',
-    height: 148,
     position: 'relative',
   },
   banner: {
@@ -760,23 +763,25 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 100,
+    height: 90,
   },
   avatarContainer: {
     alignItems: 'center',
-    marginTop: -36,
+    marginTop: -44,
     marginBottom: 8,
+    zIndex: 10,
+    elevation: 10,
   },
   avatarWrapper: {
     position: 'relative',
-    padding: 3,
-    borderRadius: 42,
+    padding: 3.5,
+    borderRadius: 46,
     backgroundColor: '#0b1220',
   },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
     borderWidth: 3,
     borderColor: '#22c55e',
   },

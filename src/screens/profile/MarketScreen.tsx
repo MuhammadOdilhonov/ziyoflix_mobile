@@ -4,6 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   getGameProfile,
   getMarketOrders,
@@ -15,6 +16,7 @@ import {
 
 export default function MarketScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
 
@@ -61,22 +63,22 @@ export default function MarketScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: Math.max(insets.bottom, 20) + 20 }}>
         <View style={styles.tabsRow}>
           {[
-            { id: 'products', label: 'Mahsulotlar' },
-            { id: 'orders', label: 'Buyurtmalarim' },
-          ].map((t) => (
+            { id: 'products', label: t('market.products') },
+            { id: 'orders', label: t('market.orders') },
+          ].map((tabItem) => (
             <TouchableOpacity
-              key={t.id}
-              onPress={() => setTab(t.id as any)}
+              key={tabItem.id}
+              onPress={() => setTab(tabItem.id as any)}
               style={[
                 styles.chip,
                 {
-                  backgroundColor: tab === t.id ? theme.primary : theme.cardBackground,
-                  borderColor: tab === t.id ? theme.primary : theme.border,
+                  backgroundColor: tab === tabItem.id ? theme.primary : theme.cardBackground,
+                  borderColor: tab === tabItem.id ? theme.primary : theme.border,
                 },
               ]}
             >
-              <Text style={{ color: tab === t.id ? '#fff' : theme.secondaryText, fontWeight: '700', fontSize: 13 }}>
-                {t.label}
+              <Text style={{ color: tab === tabItem.id ? '#fff' : theme.secondaryText, fontWeight: '700', fontSize: 13 }}>
+                {tabItem.label}
               </Text>
             </TouchableOpacity>
           ))}
@@ -90,7 +92,7 @@ export default function MarketScreen() {
           products.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Feather name="shopping-bag" size={32} color={theme.primary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Hozircha mahsulotlar yo'q</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('market.empty')}</Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
                 ZiyoCoin evaziga beriladigan sovg'alar tez orada qo'shiladi.
               </Text>

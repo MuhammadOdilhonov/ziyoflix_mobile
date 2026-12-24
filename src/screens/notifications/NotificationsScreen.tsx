@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   getNotifications,
   getPlatformNews,
@@ -62,6 +63,7 @@ function getNotifVisual(category?: string, type?: string): { icon: any; color: s
 
 export default function NotificationsScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabKey>('notifications');
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [newsList, setNewsList] = useState<PlatformNewsItem[]>([]);
@@ -231,7 +233,7 @@ export default function NotificationsScreen({ navigation }: any) {
           )}
 
           <Text style={[styles.expandHint, { color: theme.primary }]}>
-            {expanded ? 'Yopish' : 'Batafsil o‘qish'}
+            {expanded ? t('notifications.readLess', 'Yopish') : t('notifications.readMoreExpand', 'Batafsil o‘qish')}
           </Text>
         </View>
       </TouchableOpacity>
@@ -250,7 +252,7 @@ export default function NotificationsScreen({ navigation }: any) {
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Bildirishnomalar</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('notifications.title')}</Text>
           {unreadCount > 0 && (
             <View style={[styles.headerBadge, { backgroundColor: theme.primary }]}>
               <Text style={styles.headerBadgeText}>{unreadCount}</Text>
@@ -265,7 +267,7 @@ export default function NotificationsScreen({ navigation }: any) {
             style={[styles.markAllBtn, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}
           >
             <Feather name="check-circle" size={16} color={theme.primary} />
-            <Text style={[styles.markAllText, { color: theme.primary }]}>Barchasi</Text>
+            <Text style={[styles.markAllText, { color: theme.primary }]}>{t('notifications.markAll', 'Barchasi')}</Text>
           </TouchableOpacity>
         ) : (
           <View style={{ width: 40 }} />
@@ -292,7 +294,7 @@ export default function NotificationsScreen({ navigation }: any) {
               { color: activeTab === 'notifications' ? '#fff' : theme.secondaryText },
             ]}
           >
-            Xabarnomalar ({notifications.length})
+            {t('notifications.tabNotif')} ({notifications.length})
           </Text>
         </TouchableOpacity>
 
@@ -314,7 +316,7 @@ export default function NotificationsScreen({ navigation }: any) {
               { color: activeTab === 'news' ? '#fff' : theme.secondaryText },
             ]}
           >
-            Platforma yangiliklari ({newsList.length})
+            {t('profile.platformNews')} ({newsList.length})
           </Text>
         </TouchableOpacity>
       </View>
@@ -338,7 +340,7 @@ export default function NotificationsScreen({ navigation }: any) {
                 <Feather name="bell-off" size={32} color={theme.secondaryText} />
               </View>
               <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                Bildirishnomalar yo'q
+                {t('notifications.tabNotif')}: {t('common.empty')}
               </Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
                 Yangi xabarlar va yangilanishlar shu yerda ko'rinadi
@@ -361,7 +363,7 @@ export default function NotificationsScreen({ navigation }: any) {
                 <Feather name="rss" size={32} color={theme.secondaryText} />
               </View>
               <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                Platforma yangiliklari yo'q
+                {t('profile.platformNews')}: {t('common.empty')}
               </Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
                 Tizimdagi muhim e'lonlar va yangilanishlar shu yerda yig'iladi

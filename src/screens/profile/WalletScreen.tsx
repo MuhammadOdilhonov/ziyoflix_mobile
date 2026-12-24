@@ -19,6 +19,7 @@ import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getWalletBalance, getWalletTransactions } from '../../services/apiProfile';
 
 const PRESET_AMOUNTS = [25000, 50000, 100000, 250000];
@@ -49,6 +50,7 @@ const PAYMENT_PROVIDERS = [
 
 export default function WalletScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const [wallet, setWallet] = useState<any>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -199,12 +201,12 @@ export default function WalletScreen({ navigation }: any) {
           >
             <Feather name="arrow-left" size={20} color={theme.text} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Hamyon</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('wallet.title')}</Text>
           <View style={{ width: 40 }} />
         </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Yuklanmoqda...</Text>
+          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('common.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -219,7 +221,7 @@ export default function WalletScreen({ navigation }: any) {
         >
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Hamyon</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{t('wallet.title')}</Text>
         <TouchableOpacity
           onPress={onRefresh}
           style={[styles.backButton, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceEventEmitter } from 'react-native';
 
-export const DAILY_GOAL_MINUTES = 25;
+export const DAILY_GOAL_MINUTES = 10;
 export const DAILY_GOAL_SECONDS = DAILY_GOAL_MINUTES * 60;
 export const DAILY_PROGRESS_EVENT = 'ziyo_daily_progress_updated';
 
@@ -32,12 +32,11 @@ export interface TreeGrowthStage {
 
 export function getTreeGrowthStage(streakDays: number): TreeGrowthStage {
   const days = Math.max(0, Math.floor(Number(streakDays) || 0));
-  if (days >= 180) return { stage: 6, label: 'Ziyo Daraxti', nextMilestoneLabel: '12 oy', targetDays: 365 };
-  if (days >= 90) return { stage: 5, label: 'Oltin Chinor', nextMilestoneLabel: '6 oy', targetDays: 180 };
-  if (days >= 30) return { stage: 4, label: 'Kuchli Daraxt', nextMilestoneLabel: '2 oy', targetDays: 60 };
-  if (days >= 15) return { stage: 3, label: 'Yosh Daraxt', nextMilestoneLabel: '1 oy', targetDays: 30 };
-  if (days >= 5) return { stage: 2, label: "Ko'chat", nextMilestoneLabel: '15 kun', targetDays: 15 };
-  if (days >= 3) return { stage: 1, label: 'Nihol', nextMilestoneLabel: '5 kun', targetDays: 5 };
+  if (days >= 20) return { stage: 6, label: 'Oltin daraxt', nextMilestoneLabel: days >= 30 ? '2 oy' : '1 oy', targetDays: days >= 30 ? 60 : 30 };
+  if (days >= 15) return { stage: 5, label: 'Gullagan daraxt', nextMilestoneLabel: '20 kun', targetDays: 20 };
+  if (days >= 10) return { stage: 4, label: 'Katta daraxt', nextMilestoneLabel: '15 kun', targetDays: 15 };
+  if (days >= 5) return { stage: 3, label: 'Yosh daraxt', nextMilestoneLabel: '10 kun', targetDays: 10 };
+  if (days >= 3) return { stage: 2, label: "Ko'chat", nextMilestoneLabel: '5 kun', targetDays: 5 };
   if (days >= 1) return { stage: 1, label: 'Niholcha', nextMilestoneLabel: '3 kun', targetDays: 3 };
   return { stage: 0, label: "Urug'", nextMilestoneLabel: '1 kun', targetDays: 1 };
 }

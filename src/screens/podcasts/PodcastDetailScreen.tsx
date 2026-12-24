@@ -19,6 +19,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import CompatVideo, { type VideoRef } from '../../components/video/CompatVideo';
 import {
   commentOnPodcast,
@@ -46,6 +47,7 @@ function formatClock(sec: number): string {
 
 export default function PodcastDetailScreen() {
   const { theme, isDarkMode } = useTheme();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -117,7 +119,7 @@ export default function PodcastDetailScreen() {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, language]);
 
   const episodes = useMemo(() => {
     return [...(podcast?.episodes || [])].sort(
@@ -274,7 +276,7 @@ export default function PodcastDetailScreen() {
           onPress={() => navigation.goBack()}
           style={[styles.primaryBtn, { backgroundColor: theme.primary, marginTop: 12, paddingHorizontal: 18 }]}
         >
-          <Text style={styles.primaryBtnText}>Orqaga qaytish</Text>
+          <Text style={styles.primaryBtnText}>{t('common.back')}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -379,7 +381,7 @@ export default function PodcastDetailScreen() {
             </View>
             <View style={[styles.pill, { backgroundColor: theme.cardBackground, borderColor: theme.border, borderWidth: 1 }]}>
               <Text style={[styles.pillText, { color: theme.secondaryText }]}>
-                {showEpisodesSection ? 'Qismli' : 'Yakka video'}
+                {showEpisodesSection ? t('podcastDetail.series', 'Qismli') : t('podcastDetail.single', 'Yakka video')}
               </Text>
             </View>
             {!!podcast.category?.name && (
@@ -402,7 +404,7 @@ export default function PodcastDetailScreen() {
               style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.primary, opacity: episodes.length ? 1 : 0.5 }]}
             >
               <Feather name="play" size={16} color="#fff" />
-              <Text style={styles.primaryBtnText}>Tomosha qilish</Text>
+              <Text style={styles.primaryBtnText}>{t('home.watch')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -411,7 +413,7 @@ export default function PodcastDetailScreen() {
             >
               <Feather name={saved ? 'check' : 'bookmark'} size={16} color={saved ? '#22c55e' : theme.text} />
               <Text style={[styles.saveBtnText, { color: saved ? '#22c55e' : theme.text }]}>
-                {saved ? 'Saqlangan' : 'Saqlash'}
+                {saved ? t('podcastDetail.saved', 'Saqlangan') : t('podcastDetail.save', 'Saqlash')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -430,7 +432,7 @@ export default function PodcastDetailScreen() {
                 <Feather name="video" size={18} color="#10b981" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.linkLabel, { color: theme.secondaryText }]}>Muallif kanali</Text>
+                <Text style={[styles.linkLabel, { color: theme.secondaryText }]}>{t('podcastDetail.authorChannel', 'Muallif kanali')}</Text>
                 <Text style={[styles.linkValue, { color: theme.text }]}>
                   {podcast.channel.name || podcast.channel.title}
                 </Text>
@@ -458,7 +460,7 @@ export default function PodcastDetailScreen() {
           {/* Episodes List ONLY when series / more than 1 episode */}
           {showEpisodesSection && (
             <View style={styles.sectionBlock}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Epizodlar ({episodes.length})</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('podcastDetail.episodes', 'Epizodlar')} ({episodes.length})</Text>
               {seasons.length > 1 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {seasons.map((s) => (
@@ -521,7 +523,7 @@ export default function PodcastDetailScreen() {
           {/* Rating & Modern Comments Section */}
           <View style={[styles.sectionCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <View style={styles.ratingHeaderRow}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Baholash</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('podcastDetail.rating', 'Baholash')}</Text>
               {selectedRating > 0 && (
                 <Text style={[styles.ratingSelectedTag, { color: '#facc15' }]}>
                   {selectedRating} / 5 ★
@@ -552,7 +554,7 @@ export default function PodcastDetailScreen() {
               <View style={styles.commentsTitleWrap}>
                 <Feather name="message-circle" size={17} color="#10b981" />
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                  Izohlar ({comments.length})
+                  {t('podcastDetail.comments', 'Izohlar')} ({comments.length})
                 </Text>
               </View>
             </View>
@@ -567,7 +569,7 @@ export default function PodcastDetailScreen() {
               <TextInput
                 value={commentText}
                 onChangeText={setCommentText}
-                placeholder="Fikringizni yozing..."
+                placeholder={t('podcastDetail.writeComment', 'Fikringizni yozing...')}
                 placeholderTextColor={theme.placeholderText}
                 multiline
                 maxLength={500}
@@ -634,7 +636,7 @@ export default function PodcastDetailScreen() {
               <View style={styles.emptyCommentsRow}>
                 <Feather name="message-square" size={16} color={theme.secondaryText} />
                 <Text style={[styles.emptyCommentsText, { color: theme.secondaryText }]}>
-                  Hozircha izohlar yo'q. Birinchi bo'lib fikr bildiring!
+                  {t('podcastDetail.emptyComments', "Hozircha izohlar yo'q. Birinchi bo'lib fikr bildiring!")}
                 </Text>
               </View>
             )}
@@ -686,7 +688,7 @@ export default function PodcastDetailScreen() {
                 <View style={styles.fsTopBar}>
                   <TouchableOpacity onPress={switchToMiniPlayer} style={styles.fsBackBtn}>
                     <Feather name="chevron-down" size={20} color="#fff" />
-                    <Text style={styles.fsMiniLabel}>Kichik oyna</Text>
+                    <Text style={styles.fsMiniLabel}>{t('podcastDetail.miniWindow', 'Kichik oyna')}</Text>
                   </TouchableOpacity>
 
                   <Text style={styles.fsTitle} numberOfLines={1}>

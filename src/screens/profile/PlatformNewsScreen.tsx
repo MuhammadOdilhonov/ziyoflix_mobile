@@ -14,11 +14,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getPlatformNews, type PlatformNewsItem } from '../../services/apiGamification';
 import { sanitizeHtmlText } from '../../utils/textUtils';
 
 export default function PlatformNewsScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<PlatformNewsItem[]>([]);
@@ -47,7 +49,7 @@ export default function PlatformNewsScreen() {
 
   useEffect(() => {
     loadNews();
-  }, [loadNews]);
+  }, [loadNews, language]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -90,7 +92,7 @@ export default function PlatformNewsScreen() {
         )}
 
         <View style={styles.readMoreRow}>
-          <Text style={[styles.readMoreText, { color: theme.primary }]}>Batafsil o'qish</Text>
+          <Text style={[styles.readMoreText, { color: theme.primary }]}>{t('news.readMore')}</Text>
           <Feather name="chevron-right" size={14} color={theme.primary} />
         </View>
       </TouchableOpacity>
@@ -107,9 +109,9 @@ export default function PlatformNewsScreen() {
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Platforma yangiliklari</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('news.title')}</Text>
           <Text style={[styles.headerSub, { color: theme.secondaryText }]}>
-            ZiyoFlix e'lonlari va yangilanishlar
+            {t('news.subtitle')}
           </Text>
         </View>
       </View>

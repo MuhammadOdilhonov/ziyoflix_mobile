@@ -13,6 +13,7 @@ import {
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { BaseUrlReels } from '../../services/apiService';
 import {
   searchContent,
@@ -23,13 +24,13 @@ import {
 } from '../../services/apiSearch';
 import type { RootStackParamList } from '../../types';
 
-const TABS: { id: SearchTab; name: string }[] = [
-  { id: 'all', name: 'Hammasi' },
-  { id: 'podcasts', name: 'Podkast' },
-  { id: 'courses', name: 'Kurslar' },
-  { id: 'course_videos', name: 'Darslar' },
-  { id: 'channels', name: 'Kanal' },
-  { id: 'reels', name: 'Reels' },
+const TABS: { id: SearchTab; name: string; labelKey: string; fallback: string }[] = [
+  { id: 'all', name: 'Hammasi', labelKey: 'search.all', fallback: 'Hammasi' },
+  { id: 'podcasts', name: 'Podkast', labelKey: 'search.podcasts', fallback: 'Podkast' },
+  { id: 'courses', name: 'Kurslar', labelKey: 'tabs.courses', fallback: 'Kurslar' },
+  { id: 'course_videos', name: 'Darslar', labelKey: 'search.lessons', fallback: 'Darslar' },
+  { id: 'channels', name: 'Kanal', labelKey: 'search.channel', fallback: 'Kanal' },
+  { id: 'reels', name: 'Reels', labelKey: 'tabs.reels', fallback: 'Reels' },
 ];
 
 const absUrl = (u?: string): string | undefined => {
@@ -40,6 +41,7 @@ const absUrl = (u?: string): string | undefined => {
 
 export default function SearchScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<Record<string, { initialQuery?: string }>, string>>();
 
@@ -120,8 +122,10 @@ export default function SearchScreen() {
     }
   };
 
-  const typeLabel = (t: SearchTab): string =>
-    TABS.find((x) => x.id === t)?.name || '';
+  const typeLabel = (tabKey: SearchTab): string => {
+    const found = TABS.find((x) => x.id === tabKey);
+    return found ? t(found.labelKey, found.fallback) : '';
+  };
 
   const renderItem = ({ item }: { item: any }) => {
     const thumb =
@@ -170,7 +174,7 @@ export default function SearchScreen() {
           <Ionicons name="search" size={20} color="#94a3b8" />
           <TextInput
             style={[styles.input, { color: theme.text }]}
-            placeholder="Podkast, kurs, kanal qidirish..."
+            placeholder={t('search.placeholder')}
             placeholderTextColor="#94a3b8"
             value={query}
             onChangeText={setQuery}
@@ -202,7 +206,7 @@ export default function SearchScreen() {
               style={[styles.tab, active && { backgroundColor: theme.primary || '#06b6d4' }]}
             >
               <Text style={[styles.tabText, { color: active ? '#fff' : theme.secondaryText || '#94a3b8' }]}>
-                {tab.name}
+                {t(tab.labelKey, tab.fallback)}
               </Text>
             </TouchableOpacity>
           );
@@ -224,7 +228,7 @@ export default function SearchScreen() {
                 setRecent([]);
               }}
             >
-              <Text style={styles.clearText}>Tozalash</Text>
+              <Text style={styles.clearText}>{t('search.clear', 'Tozalash')}</Text>
             </TouchableOpacity>
           </View>
           {recent.map((r) => (
@@ -245,10 +249,10 @@ export default function SearchScreen() {
               <View style={styles.center}>
                 <Ionicons name="search-outline" size={48} color="#475569" />
                 <Text style={[styles.emptyText, { color: theme.secondaryText || '#94a3b8' }]}>
-                  Hech narsa topilmadi
+                  {t('search.empty', 'Hech narsa topilmadi')}
                 </Text>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}

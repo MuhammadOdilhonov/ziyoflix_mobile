@@ -73,8 +73,9 @@ export const markAllNotificationsRead = async (): Promise<boolean> => {
 export const getPlatformNews = async (): Promise<PlatformNewsItem[]> => {
   try {
     const res = await apiService.get('/user/platform-news/', {
-      validateStatus: (status) => status < 500,
-    });
+      validateStatus: () => true,
+      _silent5xx: true,
+    } as Record<string, unknown>);
     if (res.status >= 400) return [];
     return unwrapList<PlatformNewsItem>(res.data);
   } catch (error) {
@@ -83,7 +84,8 @@ export const getPlatformNews = async (): Promise<PlatformNewsItem[]> => {
   }
 };
 
-export const getNotificationsWsUrl = (token: string): string => {
+export const getNotificationsWsUrl = (token: string, deviceId?: string | null): string => {
   const wsOrigin = BASE_URL_REELS.replace(/^http:\/\//i, 'ws://').replace(/^https:\/\//i, 'wss://');
-  return `${wsOrigin}/ws/notifications/?token=${encodeURIComponent(token)}`;
+  const devParam = deviceId ? `&device_id=${encodeURIComponent(deviceId)}` : '';
+  return `${wsOrigin}/ws/notifications/?token=${encodeURIComponent(token)}${devParam}`;
 };

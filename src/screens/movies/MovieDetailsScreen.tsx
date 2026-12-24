@@ -5,7 +5,7 @@ import {
     Text,
     StyleSheet,
     ScrollView,
-    ImageBackground,
+    Image,
     TouchableOpacity,
     ActivityIndicator,
     Alert,
@@ -261,11 +261,12 @@ export default function MovieDetailsScreen() {
             >
                 {/* Hero Banner */}
                 <View style={styles.heroBanner}>
-                    <ImageBackground
-                        source={{ uri: movie.cover || movie.poster }}
-                        style={styles.bannerImage}
-                        resizeMode="cover"
-                    >
+                    <View style={styles.bannerImage}>
+                        <Image
+                            source={{ uri: movie.cover || movie.poster }}
+                            style={StyleSheet.absoluteFillObject}
+                            resizeMode="cover"
+                        />
                         <LinearGradient
                             colors={['transparent', 'rgba(10,10,10,0.5)', 'rgba(10,10,10,0.95)']}
                             style={styles.bannerGradient}
@@ -284,10 +285,12 @@ export default function MovieDetailsScreen() {
                                     {/* Poster */}
                                     <View style={styles.posterWrapper}>
                                         <View style={styles.posterShadow}>
-                                            <ImageBackground
-                                                source={{ uri: movie.poster || movie.cover }}
-                                                style={styles.posterImage}
-                                            >
+                                            <View style={styles.posterImage}>
+                                                <Image
+                                                    source={{ uri: movie.poster || movie.cover }}
+                                                    style={StyleSheet.absoluteFillObject}
+                                                    resizeMode="cover"
+                                                />
                                                 <LinearGradient
                                                     colors={['transparent', 'rgba(0,0,0,0.3)']}
                                                     style={styles.posterGradient}
@@ -306,7 +309,7 @@ export default function MovieDetailsScreen() {
                                                         </Text>
                                                     </View>
                                                 </LinearGradient>
-                                            </ImageBackground>
+                                            </View>
                                         </View>
                                     </View>
 
@@ -403,7 +406,7 @@ export default function MovieDetailsScreen() {
                                 </View>
                             </View>
                         </LinearGradient>
-                    </ImageBackground>
+                    </View>
                 </View>
 
                 {/* Content Container */}

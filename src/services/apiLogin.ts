@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AxiosError } from 'axios';
-import apiService from './apiService';
+import apiService, { bumpAuthGeneration } from './apiService';
 import type { AuthResult, LoginCredentials, User } from '../types';
 
 interface LoginApiData {
@@ -13,9 +13,12 @@ interface LoginApiData {
   created?: boolean;
 }
 
-async function getSafeDevicePayload(): Promise<Record<string, unknown>> {
+async function prepareFreshLoginDevice(): Promise<Record<string, unknown>> {
+  bumpAuthGeneration();
+  await AsyncStorage.multiRemove(['access', 'refresh', 'user', 'ziyo_flix_device_db_id']).catch(() => {});
   try {
     const { devicesAPI } = await import('./apiDevices');
+    await devicesAPI.rotateDeviceId();
     return await devicesAPI.getDeviceInfo();
   } catch {
     return {
@@ -29,7 +32,7 @@ async function getSafeDevicePayload(): Promise<Record<string, unknown>> {
 /** Email, username yoki telefon + parol bilan kirish. */
 export const login = async (credentials: LoginCredentials): Promise<AuthResult> => {
   try {
-    const deviceInfo = await getSafeDevicePayload();
+    const deviceInfo = await prepareFreshLoginDevice();
     const payload = {
       ...credentials,
       ...deviceInfo,
@@ -38,6 +41,7 @@ export const login = async (credentials: LoginCredentials): Promise<AuthResult> 
     const response = await apiService.post<LoginApiData>(`/users/login/`, payload);
     const data = response?.data ?? {};
 
+    bumpAuthGeneration();
     if (data.access) await AsyncStorage.setItem('access', data.access);
     if (data.refresh) await AsyncStorage.setItem('refresh', data.refresh);
     if (data.user) await AsyncStorage.setItem('user', JSON.stringify(data.user));
@@ -66,7 +70,7 @@ export const login = async (credentials: LoginCredentials): Promise<AuthResult> 
  */
 export const googleAuth = async (token: string): Promise<AuthResult> => {
   try {
-    const deviceInfo = await getSafeDevicePayload();
+    const deviceInfo = await prepareFreshLoginDevice();
 
     const response = await apiService.post<LoginApiData>(`/users/google-auth/`, {
       token,
@@ -75,6 +79,7 @@ export const googleAuth = async (token: string): Promise<AuthResult> => {
     });
     const data = response?.data ?? {};
 
+    bumpAuthGeneration();
     if (data.access) await AsyncStorage.setItem('access', data.access);
     if (data.refresh) await AsyncStorage.setItem('refresh', data.refresh);
     if (data.user) await AsyncStorage.setItem('user', JSON.stringify(data.user));

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AxiosError } from 'axios';
-import apiService from './apiService';
+import apiService, { bumpAuthGeneration } from './apiService';
 import type { AuthResult, RegisterPayload, User } from '../types';
 
 interface RegisterApiData {
@@ -9,15 +9,18 @@ interface RegisterApiData {
   access?: string;
   refresh?: string;
   user?: User;
-  device?: { id?: number | string };
+  device?: { id?: number | string; device_id?: string };
 }
 
 /** Yangi foydalanuvchini ro'yxatdan o'tkazadi va token'larni saqlaydi. */
 export const register = async (payload: RegisterPayload): Promise<AuthResult> => {
   try {
+    bumpAuthGeneration();
+    await AsyncStorage.multiRemove(['access', 'refresh', 'user', 'ziyo_flix_device_db_id']).catch(() => {});
     let deviceInfo: Record<string, unknown> = {};
     try {
       const { devicesAPI } = await import('./apiDevices');
+      await devicesAPI.rotateDeviceId();
       deviceInfo = await devicesAPI.getDeviceInfo();
     } catch {
       deviceInfo = {
@@ -33,9 +36,13 @@ export const register = async (payload: RegisterPayload): Promise<AuthResult> =>
     });
     const data = response?.data ?? {};
 
+    bumpAuthGeneration();
     if (data.access) await AsyncStorage.setItem('access', data.access);
     if (data.refresh) await AsyncStorage.setItem('refresh', data.refresh);
     if (data.user) await AsyncStorage.setItem('user', JSON.stringify(data.user));
+    if (data.device?.device_id) {
+      await AsyncStorage.setItem('ziyo_flix_device_id', String(data.device.device_id));
+    }
     if (data.device?.id) {
       await AsyncStorage.setItem('ziyo_flix_device_db_id', String(data.device.id));
     }

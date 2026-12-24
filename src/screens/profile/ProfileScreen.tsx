@@ -398,7 +398,7 @@ export default function ProfileScreen() {
             <TouchableOpacity style={styles.statCell} onPress={() => navigation.navigate('Activity')}>
               <View style={styles.statValueRow}>
                 <Feather name="clock" size={14} color="#84cc16" />
-                <Text style={styles.statNum}>{dailyProgress.watchedMinutes}/25m</Text>
+                <Text style={styles.statNum}>{dailyProgress.watchedMinutes}/{DAILY_GOAL_MINUTES}m</Text>
               </View>
               <Text style={styles.statLabel}>{t('profile.activity')}</Text>
             </TouchableOpacity>

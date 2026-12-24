@@ -4,10 +4,12 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getSkills, type SkillProgress } from '../../services/apiGamification';
 
 export default function SkillsScreen() {
   const { theme, isDarkMode } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const [skills, setSkills] = useState<SkillProgress[]>([]);
@@ -26,8 +28,8 @@ export default function SkillsScreen() {
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Ko'nikmalar</Text>
-          <Text style={[styles.headerSub, { color: theme.secondaryText }]}>Yo'nalishlar bo'yicha o'sish</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('skills.title')}</Text>
+          <Text style={[styles.headerSub, { color: theme.secondaryText }]}>{t('skills.sub')}</Text>
         </View>
       </View>
 
@@ -39,7 +41,7 @@ export default function SkillsScreen() {
         ) : skills.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="trending-up" size={32} color={theme.primary} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>Hozircha ko'nikmalar yo'q</Text>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('skills.empty')}</Text>
             <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
               Kurs va podkastlarni o'qiganingiz sari ko'nikmalaringiz shu yerda ko'rinadi.
             </Text>

@@ -18,6 +18,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getUserCertificates } from '../../services/apiProfile';
 import { BaseUrlReels } from '../../services/apiService';
 
@@ -37,6 +38,7 @@ const formatDate = (raw?: string | null) => {
 export default function CertificatesScreen() {
   const navigation = useNavigation<any>();
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   const [certificates, setCertificates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -134,14 +136,14 @@ export default function CertificatesScreen() {
               style={[styles.certPrimaryBtn, { backgroundColor: theme.primary }]}
             >
               <Feather name="eye" size={14} color="#fff" />
-              <Text style={styles.certPrimaryText}>Ko'rish</Text>
+              <Text style={styles.certPrimaryText}>{t('certificates.view', "Ko'rish")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleShare(item)}
               style={[styles.certSecondaryBtn, { backgroundColor: theme.background, borderColor: theme.border }]}
             >
               <Feather name="share-2" size={14} color={theme.text} />
-              <Text style={[styles.certSecondaryText, { color: theme.text }]}>Ulashish</Text>
+              <Text style={[styles.certSecondaryText, { color: theme.text }]}>{t('certificates.share', 'Ulashish')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -159,7 +161,7 @@ export default function CertificatesScreen() {
         >
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Mening sertifikatlarim</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{t('certificates.title')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -175,7 +177,7 @@ export default function CertificatesScreen() {
             style={[styles.retryBtn, { backgroundColor: theme.primary }]}
             onPress={() => fetchCertificates()}
           >
-            <Text style={styles.retryBtnText}>Qayta urinish</Text>
+            <Text style={styles.retryBtnText}>{t('certificates.retry', 'Qayta urinish')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -204,8 +206,8 @@ export default function CertificatesScreen() {
                   <Ionicons name="trophy" size={26} color="#facc15" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.heroCount}>{certificates.length} ta sertifikat</Text>
-                  <Text style={styles.heroDesc}>Barcha yakunlangan kurslar rasmiy tasdiqnomalari</Text>
+                  <Text style={styles.heroCount}>{certificates.length} {t('certificates.countSuffix', 'ta sertifikat')}</Text>
+                  <Text style={styles.heroDesc}>{t('certificates.heroSub', 'Barcha yakunlangan kurslar rasmiy tasdiqnomalari')}</Text>
                 </View>
               </LinearGradient>
             ) : undefined
@@ -216,10 +218,10 @@ export default function CertificatesScreen() {
                 <Ionicons name="ribbon-outline" size={38} color="#facc15" />
               </View>
               <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                Hozircha sertifikatlaringiz yo'q
+                {t('certificates.emptyTitle', "Hozircha sertifikatlaringiz yo'q")}
               </Text>
               <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
-                Kurslarni muvaffaqiyatli yakunlang va rasmiy ZiyoFlix sertifikatini qo'lga kiriting!
+                {t('certificates.emptySub', "Kurslarni muvaffaqiyatli yakunlang va rasmiy ZiyoFlix sertifikatini qo'lga kiriting!")}
               </Text>
             </View>
           }
@@ -241,7 +243,7 @@ export default function CertificatesScreen() {
               <Feather name="x" size={20} color={theme.text} />
             </TouchableOpacity>
             <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-              Sertifikat
+              {t('course.certified')}
             </Text>
             <TouchableOpacity
               style={[styles.backBtn, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
@@ -275,7 +277,7 @@ export default function CertificatesScreen() {
                   {selectedCert.course_title}
                 </Text>
                 <Text style={[styles.certDateText, { color: theme.secondaryText }]}>
-                  Berilgan sana: {formatDate(selectedCert.issued_at)}
+                  {t('certificates.issuedDate', 'Berilgan sana')}: {formatDate(selectedCert.issued_at)}
                 </Text>
                 {Boolean(selectedCert.certificate_id) && (
                   <Text style={[styles.certIdText, { color: theme.primary }]}>

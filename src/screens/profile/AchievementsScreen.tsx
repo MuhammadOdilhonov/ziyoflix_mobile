@@ -4,10 +4,12 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getCollectibles, type Collectible } from '../../services/apiGamification';
 
 export default function AchievementsScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const [badges, setBadges] = useState<Collectible[]>([]);
@@ -32,8 +34,8 @@ export default function AchievementsScreen() {
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Nishonlar va kartochkalar</Text>
-          <Text style={[styles.headerSub, { color: theme.secondaryText }]}>Yutuqlar to'plami</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('achievements.title')}</Text>
+          <Text style={[styles.headerSub, { color: theme.secondaryText }]}>{t('achievements.sub')}</Text>
         </View>
       </View>
 
@@ -45,7 +47,7 @@ export default function AchievementsScreen() {
         ) : allItems.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="star" size={32} color="#f59e0b" />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>Hozircha yutuqlar mavjud emas</Text>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('achievements.empty')}</Text>
             <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
               Kurslarni yakunlash va testlardan o'tish orqali nishonlar to'plang.
             </Text>

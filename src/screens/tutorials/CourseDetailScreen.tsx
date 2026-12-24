@@ -1,6 +1,6 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, Image, ScrollView, Alert, Modal, Animated, RefreshControl } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ScrollView, Alert, Modal, Animated, RefreshControl, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -9,12 +9,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { getCourseDetail, getCourseTypes, getCourseVideos } from '../../services/apiCourses';
 import { BaseUrlReels } from '../../services/apiService';
 import CourseFeedbackSection from '../../components/tutorials/CourseFeedbackSection';
+import SmartMediaImage, { resolveSafeMediaUrl } from '../../components/common/SmartMediaImage';
+import { useLanguage } from '../../context/LanguageContext';
 
 function resolveCourseImg(url) {
-    if (!url) return undefined;
-    const s = String(url);
-    if (s.startsWith('http://') || s.startsWith('https://')) return s;
-    return `${BaseUrlReels}${s.startsWith('/') ? '' : '/'}${s}`;
+    return resolveSafeMediaUrl(url);
 }
 import { getCourseProgress, getVideoProgress, updateVideoProgress, saveVideoProgress } from '../../services/apiProgress';
 import { walletPurchaseAPI } from '../../services/apiWalletPurchase';
@@ -23,10 +22,15 @@ import { getAssignmentsByVideo } from '../../services/apiAssignments';
 import { getCtTestByType, getCtAssignmentByType } from '../../services/apiCourseType';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { checkLogin } from '../../utils/authUtils';
 
 export default function CourseDetailScreen() {
     const { theme } = useTheme();
+    const { t, language } = useLanguage();
+    const { isAuthenticated } = useAuth();
+    const { width } = useWindowDimensions();
+    const heroWidth = Math.max(260, width - 34);
     const navigation = useNavigation();
     const route = useRoute();
     const { courseSlug } = route.params || {};
@@ -57,9 +61,28 @@ export default function CourseDetailScreen() {
 
     useEffect(() => {
         loadInitialData();
-    }, [courseSlug]);
+    }, [courseSlug, language, isAuthenticated]);
 
     const activeType = useMemo(() => courseTypes[activeTypeIdx] || null, [courseTypes, activeTypeIdx]);
+
+    const videoIdForComments = videoCommentsTarget?.id;
+    const handleVideoCommentsCountChange = useCallback(
+        (cnt) => {
+            if (!videoIdForComments) return;
+            setVideos((prev) => {
+                let changed = false;
+                const next = prev.map((v) => {
+                    if (v.id === videoIdForComments && (v.comments_count ?? 0) !== cnt) {
+                        changed = true;
+                        return { ...v, comments_count: cnt };
+                    }
+                    return v;
+                });
+                return changed ? next : prev;
+            });
+        },
+        [videoIdForComments],
+    );
 
     // Animated header opacity
     const headerOpacity = scrollY.interpolate({
@@ -72,17 +95,18 @@ export default function CourseDetailScreen() {
         if (!courseSlug) return;
         try {
             setLoading(true);
+            const accessToken = await AsyncStorage.getItem('access');
             const [courseDetail, courseTypesData, progressData, balanceData] = await Promise.all([
                 getCourseDetail(courseSlug),
                 getCourseTypes(courseSlug),
-                getCourseProgress(courseSlug),
-                walletPurchaseAPI.getBalance()
+                accessToken ? getCourseProgress(courseSlug) : Promise.resolve({ percent: 0, completed_videos: 0, total_videos: 0, types: [] }),
+                accessToken ? walletPurchaseAPI.getBalance() : Promise.resolve({ balance: 0 })
             ]);
 
             setCourseData(courseDetail);
             setCourseTypes(courseTypesData.results || []);
-            setProgress(progressData);
-            setWalletBalance(balanceData.balance || 0);
+            setProgress(progressData || {});
+            setWalletBalance(balanceData?.balance || 0);
 
             if (courseTypesData.results && courseTypesData.results.length > 0) {
                 const firstMonthIndex = courseTypesData.results.findIndex(type => type.id === 1);
@@ -90,8 +114,10 @@ export default function CourseDetailScreen() {
                 setActiveTypeIdx(selectedIndex);
 
                 const firstType = courseTypesData.results[selectedIndex];
-                await loadVideosForType(firstType);
-                await loadMonthlyTestsAndAssignments(firstType.id);
+                await loadVideosForType(firstType, 0);
+                if (accessToken) {
+                    await loadMonthlyTestsAndAssignments(firstType.id);
+                }
             }
         } catch (error) {
             console.warn('Error loading course data:', error);
@@ -102,12 +128,18 @@ export default function CourseDetailScreen() {
 
     const loadVideosForType = async (courseType) => {
         try {
+            const accessToken = await AsyncStorage.getItem('access');
             const videosData = await getCourseVideos({
                 courseSlug,
                 courseTypeSlug: courseType.slug
             });
 
             setVideos(videosData.results || []);
+
+            if (!accessToken) {
+                setVideoProgress({});
+                return;
+            }
 
             const videoProgressPromises = (videosData.results || []).map(async (video) => {
                 const vp = await getVideoProgress(video.id);
@@ -127,6 +159,8 @@ export default function CourseDetailScreen() {
 
     const loadMonthlyTestsAndAssignments = async (courseTypeId) => {
         try {
+            const accessToken = await AsyncStorage.getItem('access');
+            if (!accessToken) return;
             const [test, assignment] = await Promise.all([
                 getCtTestByType(courseTypeId),
                 getCtAssignmentByType(courseTypeId)
@@ -360,14 +394,13 @@ export default function CourseDetailScreen() {
         );
     }
 
-    const coverImageUri = resolveCourseImg(courseData.cover || courseData.thumbnail);
-    const thumbImageUri = resolveCourseImg(courseData.thumbnail || courseData.cover);
+    const coverImageUri = courseData.cover || null;
     const levelLabel =
         courseData.level === 'beginner'
-            ? "Boshlang'ich"
+            ? t('course.beginner')
             : courseData.level === 'intermediate'
-              ? "O'rta"
-              : 'Yuqori';
+              ? t('course.intermediate')
+              : t('course.advanced');
     const levelColor =
         courseData.level === 'beginner'
             ? '#10b981'
@@ -417,113 +450,84 @@ export default function CourseDetailScreen() {
                 scrollEventThrottle={16}
                 ListHeaderComponent={(
                     <>
-                        {/* Web-Match Hero Banner: Full Cover Backdrop + Small Thumbnail Card + Compact Metadata */}
-                        <View style={[styles.webHeroCard, { borderColor: theme.border }]}>
+                        {/* Hero Banner: Course Cover Banner ONLY (no small card image), Icon-Only Stats */}
+                        <View style={[styles.webHeroCard, { height: 220, borderColor: theme.border }]}>
                             {coverImageUri ? (
-                                <ExpoImage
-                                    source={{ uri: coverImageUri }}
-                                    style={styles.webHeroBgImg}
+                                <SmartMediaImage
+                                    uri={coverImageUri}
+                                    width={heroWidth}
+                                    height={220}
+                                    borderRadius={19}
                                     contentFit="cover"
-                                    autoplay
                                 />
                             ) : (
-                                <LinearGradient colors={['#064e3b', '#0f172a']} style={styles.webHeroBgImg} />
+                                <LinearGradient colors={['#064e3b', '#0f172a']} style={StyleSheet.absoluteFillObject} />
                             )}
                             <LinearGradient
-                                colors={['rgba(2, 6, 23, 0.56)', 'rgba(2, 6, 23, 0.78)', 'rgba(2, 6, 23, 0.94)']}
-                                style={styles.webHeroScrim}
+                                colors={['rgba(2, 6, 23, 0.08)', 'rgba(2, 6, 23, 0.44)', 'rgba(2, 6, 23, 0.84)']}
+                                style={[styles.webHeroScrim, { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'space-between' }]}
                             >
-                                <View style={styles.webHeroContentRow}>
-                                    {/* Left Small Card Image + Medium Purchased Status */}
-                                    <View style={styles.webHeroLeftCol}>
-                                        <View style={styles.webThumbFrame}>
-                                            {thumbImageUri ? (
-                                                <ExpoImage
-                                                    source={{ uri: thumbImageUri }}
-                                                    style={styles.webThumbImg}
-                                                    contentFit="cover"
-                                                    autoplay
-                                                />
-                                            ) : (
-                                                <LinearGradient colors={['#0f172a', '#1e293b']} style={styles.webThumbImg} />
-                                            )}
+                                {/* Top Badges inside Banner */}
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                    {courseData.is_purchased ? (
+                                        <View style={styles.mediumStatusPillCompact}>
+                                            <Feather name="check-circle" size={11} color="#34d399" />
+                                            <Text style={styles.mediumStatusText}>{t('course.purchased')}</Text>
                                         </View>
+                                    ) : <View />}
 
-                                        {courseData.is_purchased ? (
-                                            <View style={styles.mediumStatusPill}>
-                                                <Feather name="check-circle" size={11} color="#34d399" />
-                                                <Text style={styles.mediumStatusText} numberOfLines={1}>Sotib olingan</Text>
-                                            </View>
-                                        ) : (
-                                            <View style={[styles.mediumStatusPill, { backgroundColor: 'rgba(51, 65, 85, 0.72)', borderColor: `${levelColor}88` }]}>
-                                                <View style={[styles.statusDot, { backgroundColor: levelColor }]} />
-                                                <Text style={[styles.mediumStatusText, { color: '#e2e8f0' }]} numberOfLines={1}>
-                                                    {levelLabel}
-                                                </Text>
-                                            </View>
-                                        )}
+                                    <View style={[styles.heroMiniBadge, { backgroundColor: `${levelColor}33`, borderColor: `${levelColor}88` }]}>
+                                        <Text style={[styles.heroMiniBadgeText, { color: '#f8fafc' }]}>{levelLabel}</Text>
                                     </View>
+                                </View>
 
-                                    {/* Right Compact Course Details & Minimal Stat Pills */}
-                                    <View style={styles.webHeroRightCol}>
-                                        <View style={styles.heroCrumbRow}>
-                                            <Text style={styles.heroCrumbText} numberOfLines={1}>
-                                                Kurslar › {courseData.categories?.[0] || 'Video darslik'}
+                                {/* Bottom Metadata & Icon-Only Stats inside Banner */}
+                                <View style={{ gap: 6 }}>
+                                    <Text style={styles.heroCrumbText} numberOfLines={1}>
+                                        Kurslar › {courseData.categories?.[0] || 'Video darslik'}
+                                    </Text>
+
+                                    <Text style={styles.webHeroTitle} numberOfLines={2}>
+                                        {courseData.display_title || courseData.title}
+                                    </Text>
+
+                                    <View style={styles.heroStatsWrap}>
+                                        <View style={styles.heroMiniStat}>
+                                            <Feather name="star" size={12} color="#facc15" />
+                                            <Text style={styles.heroMiniStatText}>
+                                                {courseData.rating_avg || '0.0'}
                                             </Text>
                                         </View>
 
-                                        <Text style={styles.webHeroTitle} numberOfLines={2}>
-                                            {courseData.display_title || courseData.title}
-                                        </Text>
-
-                                        {/* Compact Rating + Level */}
-                                        <View style={styles.heroMetaCompactRow}>
-                                            <View style={styles.heroRatingChip}>
-                                                <Feather name="star" size={11} color="#facc15" />
-                                                <Text style={styles.heroRatingText}>
-                                                    {courseData.rating_avg || '0.0'} ({courseData.rating_count || 0})
-                                                </Text>
-                                            </View>
-                                            {courseData.is_purchased && (
-                                                <View style={[styles.heroMiniBadge, { backgroundColor: `${levelColor}28`, borderColor: `${levelColor}66` }]}>
-                                                    <Text style={[styles.heroMiniBadgeText, { color: '#f8fafc' }]}>{levelLabel}</Text>
-                                                </View>
-                                            )}
+                                        <View style={styles.heroMiniStat}>
+                                            <Feather name="book-open" size={12} color="#38bdf8" />
+                                            <Text style={styles.heroMiniStatText}>
+                                                {courseData.videos_count || courseData.lessons_count || progress?.total_videos || videos.length || 0}
+                                            </Text>
                                         </View>
 
-                                        {/* Minimalist Icon + Text Stat Chips */}
-                                        <View style={styles.heroStatsWrap}>
-                                            <View style={styles.heroMiniStat}>
-                                                <Feather name="book-open" size={11} color="#38bdf8" />
-                                                <Text style={styles.heroMiniStatText}>
-                                                    {courseData.videos_count || courseData.lessons_count || progress?.total_videos || videos.length || 0} dars
-                                                </Text>
-                                            </View>
-
-                                            <View style={styles.heroMiniStat}>
-                                                <Feather name="users" size={11} color="#10b981" />
-                                                <Text style={styles.heroMiniStatText}>
-                                                    {courseData.students_count || 0} o'quvchi
-                                                </Text>
-                                            </View>
-
-                                            <TouchableOpacity
-                                                onPress={() => setCourseCommentsOpen(true)}
-                                                style={[styles.heroMiniStat, { borderColor: 'rgba(16,185,129,0.4)' }]}
-                                            >
-                                                <Feather name="message-circle" size={11} color="#34d399" />
-                                                <Text style={[styles.heroMiniStatText, { color: '#6ee7b7' }]}>
-                                                    {courseCommentsCount} sharh
-                                                </Text>
-                                            </TouchableOpacity>
-
-                                            {courseData.certificate_available && (
-                                                <View style={styles.heroMiniStat}>
-                                                    <Feather name="award" size={11} color="#facc15" />
-                                                    <Text style={styles.heroMiniStatText}>Sertifikat</Text>
-                                                </View>
-                                            )}
+                                        <View style={styles.heroMiniStat}>
+                                            <Feather name="users" size={12} color="#10b981" />
+                                            <Text style={styles.heroMiniStatText}>
+                                                {courseData.students_count || 0}
+                                            </Text>
                                         </View>
+
+                                        <TouchableOpacity
+                                            onPress={() => setCourseCommentsOpen(true)}
+                                            style={[styles.heroMiniStat, { borderColor: 'rgba(16,185,129,0.45)' }]}
+                                        >
+                                            <Feather name="message-circle" size={12} color="#34d399" />
+                                            <Text style={[styles.heroMiniStatText, { color: '#6ee7b7' }]}>
+                                                {courseCommentsCount}
+                                            </Text>
+                                        </TouchableOpacity>
+
+                                        {courseData.certificate_available && (
+                                            <View style={styles.heroMiniStat}>
+                                                <Feather name="award" size={13} color="#facc15" />
+                                            </View>
+                                        )}
                                     </View>
                                 </View>
                             </LinearGradient>
@@ -535,9 +539,9 @@ export default function CourseDetailScreen() {
                                 <View style={[styles.slimProgressCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                                     <View style={styles.slimProgressHeader}>
                                         <Text style={[styles.slimProgressTitle, { color: theme.text }]}>
-                                            {progress?.percent || 0}% tugallangan ({progress?.completed_videos || 0}/{progress?.total_videos || 0} dars)
+                                            {progress?.percent || 0}% {t('course.completedText')} ({progress?.completed_videos || 0}/{progress?.total_videos || 0} {t('common.lessons')})
                                         </Text>
-                                        <Text style={[styles.slimProgressHint, { color: '#10b981' }]}>Faol</Text>
+                                        <Text style={[styles.slimProgressHint, { color: '#10b981' }]}>{t('course.active')}</Text>
                                     </View>
                                     <View style={styles.grayProgressTrack}>
                                         <View style={[styles.greenProgressFill, { width: `${Math.min(100, progress?.percent || 0)}%` }]} />
@@ -546,22 +550,22 @@ export default function CourseDetailScreen() {
                             ) : (
                                 <View style={[styles.cleanPurchaseBox, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                                     <View style={styles.purchaseHeaderRow}>
-                                        <Text style={[styles.cleanCardTitle, { color: theme.text }]}>Kursga kirish</Text>
+                                        <Text style={[styles.cleanCardTitle, { color: theme.text }]}>{t('course.accessTitle')}</Text>
                                         <Text style={[styles.priceHighlight, { color: '#10b981' }]}>
-                                            {courseData.price && courseData.price !== '0' ? `${Number(courseData.price).toLocaleString()} FixCoin` : 'Bepul'}
+                                            {courseData.price && courseData.price !== '0' ? `${Number(courseData.price).toLocaleString()} FixCoin` : t('common.free')}
                                         </Text>
                                     </View>
                                     {courseData.purchase_scope === 'course' ? (
                                         <TouchableOpacity style={styles.purchaseBtn} onPress={handlePurchase}>
                                             <Text style={styles.purchaseBtnText}>
                                                 {courseData.price && courseData.price !== '0'
-                                                    ? `Butun kursni sotib olish - ${Number(courseData.price).toLocaleString()} FixCoin`
-                                                    : 'Bepul kursni boshlash'}
+                                                    ? `${t('course.buyFullBtn')} - ${Number(courseData.price).toLocaleString()} FixCoin`
+                                                    : t('course.freeStart')}
                                             </Text>
                                         </TouchableOpacity>
                                     ) : (
                                         <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]}>
-                                            Oylik sotib olish uchun pastdagi oylardan birini tanlang
+                                            {t('course.selectMonth')}
                                         </Text>
                                     )}
                                 </View>
@@ -579,13 +583,13 @@ export default function CourseDetailScreen() {
                                     contentFit="cover"
                                 />
                                 <View style={{ flex: 1 }}>
-                                    <Text style={[styles.cleanCardTitle, { color: theme.text }]}>{courseData.channel_info?.title || "O'qituvchi"}</Text>
+                                    <Text style={[styles.cleanCardTitle, { color: theme.text }]}>{courseData.channel_info?.title || ''}</Text>
                                     <Text style={[styles.cleanCardSub, { color: theme.secondaryText }]} numberOfLines={1}>
-                                        {courseData.channel_info?.badge || courseData.channel_info?.description || 'Muallif kanali'}
+                                        {courseData.channel_info?.badge || courseData.channel_info?.description || t('course.authorChannel')}
                                     </Text>
                                 </View>
                                 <View style={styles.toChannelBtn}>
-                                    <Text style={styles.toChannelText}>Kanali</Text>
+                                    <Text style={styles.toChannelText}>{t('course.channel')}</Text>
                                     <Feather name="chevron-right" size={15} color="#38bdf8" />
                                 </View>
                             </TouchableOpacity>
@@ -593,18 +597,18 @@ export default function CourseDetailScreen() {
 
                         {!!courseData.description && (
                             <View style={styles.descSection}>
-                                <Text style={[styles.descTitle, { color: theme.text }]}>Kurs haqida</Text>
+                                <Text style={[styles.descTitle, { color: theme.text }]}>{t('course.about')}</Text>
                                 <Text style={[styles.descText, { color: theme.secondaryText }]}>{courseData.description}</Text>
                                 {courseData.comments_count > 0 && (
                                     <View style={styles.descMetaRow}>
                                         <Feather name="message-circle" size={13} color={theme.secondaryText} />
-                                        <Text style={[styles.descMetaText, { color: theme.secondaryText }]}>{courseData.comments_count} izoh</Text>
+                                        <Text style={[styles.descMetaText, { color: theme.secondaryText }]}>{courseData.comments_count} {t('course.comments')}</Text>
                                     </View>
                                 )}
                             </View>
                         )}
 
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
                             {courseTypes.map((type, idx) => {
                                 const locked = type.is_locked;
                                 const active = idx === activeTypeIdx;
@@ -669,20 +673,25 @@ export default function CourseDetailScreen() {
                 keyExtractor={(i) => String(i.id)}
                 contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 12 }}
                 renderItem={({ item, index }) => {
-                    const unlocked = isUnlocked(index);
                     const vp = videoProgress[item.id] || {};
-                    const isPurchased = courseData.is_purchased || courseData.is_free || activeType?.is_purchased;
+                    const isPurchased = Boolean(courseData.is_purchased || courseData.is_free || activeType?.is_purchased);
+                    const hasStreamOrUnlocked = !item.is_locked || Boolean(item.hls_playlist_url || item.file_url || item.hls_url);
+                    const isFirstFree = activeTypeIdx === 0 && index === 0 && hasStreamOrUnlocked;
+                    const isVideoAccessible = isPurchased || isFirstFree;
 
-                    const maxFreeVideos = 1;
-                    const isVideoAccessible = isPurchased || index < maxFreeVideos;
-
+                    const unlocked = isUnlocked(index);
                     const locked = !unlocked || !isVideoAccessible;
-                    const canVideo = !locked;
-                    const canTest = canVideo && item.has_test && !!vp.completed;
-                    const canTask = canVideo && item.has_assignment && !!vp.completed;
+                    const needsAuthForPreview = isFirstFree && !isAuthenticated;
+                    const canVideo = !locked && (needsAuthForPreview || hasStreamOrUnlocked);
+                    const canTest = canVideo && isAuthenticated && item.has_test && !!vp.completed;
+                    const canTask = canVideo && isAuthenticated && item.has_assignment && !!vp.completed;
                     const done = isVideoCompleted(item, vp);
 
                     if (!isVideoAccessible) {
+                        const targetScopeIsCourse = courseData.purchase_scope === 'course' || !activeType;
+                        const buyPrice = targetScopeIsCourse ? courseData.price : activeType?.price;
+                        const buyAction = () =>
+                            targetScopeIsCourse ? handlePurchase() : handleMonthPurchase(activeType.id);
                         return (
                             <View style={[
                                 styles.lessonCard,
@@ -693,7 +702,9 @@ export default function CourseDetailScreen() {
                                     <View style={[styles.indexCircle, { backgroundColor: theme.placeholderText }]}><Text style={styles.indexText}>{index + 1}</Text></View>
                                     <View style={{ flex: 1 }}>
                                         <Text style={[styles.lessonTitle, { color: theme.placeholderText }]}>{item.title}</Text>
-                                        <Text style={[styles.lessonMeta, { color: theme.placeholderText }]}>Sotib olish kerak</Text>
+                                        <Text style={[styles.lessonMeta, { color: theme.placeholderText }]}>
+                                            {t('course.purchaseRequired', 'Sotib olish kerak')}
+                                        </Text>
                                     </View>
                                     <TouchableOpacity
                                         onPress={() => setVideoCommentsTarget(item)}
@@ -707,8 +718,23 @@ export default function CourseDetailScreen() {
                                     <Feather name="lock" color={theme.placeholderText} size={18} />
                                 </View>
                                 <View style={styles.lockedMessage}>
-                                    <Text style={[styles.lockedMessageText, { color: theme.secondaryText }]}>Bu videoni ko'rish uchun kursni sotib oling</Text>
+                                    <Feather name="lock" color="#f59e0b" size={14} />
+                                    <Text style={[styles.lockedMessageText, { color: theme.secondaryText }]}>
+                                        {t('course.buyToUnlockLesson', "Bu darsni ochish uchun kursni sotib oling (1-dars bepul)")}
+                                    </Text>
                                 </View>
+                                <TouchableOpacity
+                                    style={[styles.purchaseBtn, { marginTop: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }]}
+                                    activeOpacity={0.85}
+                                    onPress={buyAction}
+                                >
+                                    <Feather name="shopping-bag" size={14} color="#fff" />
+                                    <Text style={styles.purchaseBtnText}>
+                                        {buyPrice && buyPrice !== '0'
+                                            ? `${t('course.buyCourseBtn', 'Sotib olish')} · ${Number(buyPrice).toLocaleString()} FixCoin`
+                                            : t('course.buyCourseBtn', 'Sotib olish')}
+                                    </Text>
+                                </TouchableOpacity>
                             </View>
                         );
                     }
@@ -736,12 +762,21 @@ export default function CourseDetailScreen() {
                                 </TouchableOpacity>
                                 {done || item.has_passed_test || (item.assignment_checked && item.assignment_grade !== null) ? (
                                     <Feather name="check-circle" color="#22c55e" size={20} />
-                                ) : locked ? (
-                                    <Feather name="lock" color={theme.placeholderText} size={18} />
+                                ) : locked || needsAuthForPreview ? (
+                                    <Feather name="lock" color={needsAuthForPreview ? theme.primary : theme.placeholderText} size={18} />
                                 ) : (
                                     <Feather name="unlock" color={theme.primary} size={18} />
                                 )}
                             </View>
+
+                            {needsAuthForPreview && (
+                                <View style={styles.lockedMessage}>
+                                    <Feather name="lock" color={theme.primary} size={14} />
+                                    <Text style={[styles.lockedMessageText, { color: theme.secondaryText }]}>
+                                        {t('course.registerBeforeWatch', "1-dars bepul — ko'rishdan oldin ro'yxatdan o'ting yoki kiring")}
+                                    </Text>
+                                </View>
+                            )}
 
                             <View style={styles.statusChipsRow}>
                                 {item.has_passed_test && (
@@ -774,15 +809,21 @@ export default function CourseDetailScreen() {
                             <View style={styles.actionsRow}>
                                 <TouchableOpacity
                                     disabled={!canVideo}
-                                    onPress={() => navigation.navigate('VideoPlayer', { video: item, courseSlug, onDone: (id) => markVideoDone(id) })}
+                                    onPress={async () => {
+                                        if (needsAuthForPreview || !(await AsyncStorage.getItem('access'))) {
+                                            navigation.navigate('Register');
+                                            return;
+                                        }
+                                        navigation.navigate('VideoPlayer', { video: item, courseSlug, onDone: (id) => markVideoDone(id) });
+                                    }}
                                     style={[
                                         styles.primaryBtn,
                                         { backgroundColor: canVideo ? theme.primary : theme.placeholderText },
                                         !canVideo && styles.btnDisabled
                                     ]}
                                 >
-                                    <Feather name="play" size={14} color="#fff" />
-                                    <Text style={styles.primaryBtnText}>Videoni ko'rish</Text>
+                                    <Feather name={needsAuthForPreview ? 'lock' : 'play'} size={14} color="#fff" />
+                                    <Text style={styles.primaryBtnText}>{t('course.watchVideo')}</Text>
                                 </TouchableOpacity>
                                 {item.has_test && (
                                     <TouchableOpacity
@@ -836,11 +877,11 @@ export default function CourseDetailScreen() {
                     <View style={{ marginHorizontal: 16, marginTop: 8, padding: 18, borderRadius: 16, backgroundColor: theme.cardBackground, borderWidth: 1, borderColor: theme.border, alignItems: 'center', gap: 8 }}>
                         <Feather name="video" size={26} color={theme.secondaryText} />
                         <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
-                            {loading ? 'Video darsliklar yuklanmoqda...' : 'Bu bo\'limda video darsliklar topilmadi'}
+                            {loading ? t('course.loading') : t('course.noLessons')}
                         </Text>
                         {!loading && !courseData?.is_purchased && !courseData?.is_free && (
                             <Text style={{ color: theme.secondaryText, fontSize: 12.5, textAlign: 'center' }}>
-                                Barcha darslarni ochish uchun kursni yoki ushbu oyni sotib oling.
+                                {t('course.buyHint')}
                             </Text>
                         )}
                     </View>
@@ -1150,13 +1191,7 @@ export default function CourseDetailScreen() {
                                 mode="video"
                                 videoId={videoCommentsTarget.id}
                                 navigation={navigation}
-                                onCountChange={(cnt) => {
-                                    setVideos((prev) =>
-                                        prev.map((v) =>
-                                            v.id === videoCommentsTarget.id ? { ...v, comments_count: cnt } : v,
-                                        ),
-                                    );
-                                }}
+                                onCountChange={handleVideoCommentsCountChange}
                                 compactHeader
                             />
                         )}
@@ -1205,7 +1240,8 @@ const styles = StyleSheet.create({
         fontWeight: '800',
     },
     webHeroCard: {
-        marginHorizontal: 16,
+        width: '100%',
+        marginHorizontal: 0,
         marginTop: 10,
         borderRadius: 20,
         borderWidth: 1,
@@ -1254,6 +1290,17 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(15, 118, 110, 0.32)',
         borderWidth: 1,
         borderColor: 'rgba(52, 211, 153, 0.45)',
+    },
+    mediumStatusPillCompact: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingVertical: 5,
+        paddingHorizontal: 9,
+        borderRadius: 999,
+        backgroundColor: 'rgba(15, 118, 110, 0.72)',
+        borderWidth: 1,
+        borderColor: 'rgba(52, 211, 153, 0.5)',
     },
     mediumStatusText: {
         color: '#a7f3d0',
@@ -1367,7 +1414,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#10b981',
     },
     courseInfoSection: {
-        paddingHorizontal: 16,
+        paddingHorizontal: 0,
         paddingTop: 14,
         gap: 12,
     },
@@ -1556,14 +1603,14 @@ const styles = StyleSheet.create({
     monthPurchaseBtnText: { color: '#fff', fontWeight: '700', fontSize: 12, textAlign: 'center' },
     monthPrice: { marginTop: 6, fontSize: 14, fontWeight: '800', textAlign: 'center' },
 
-    descSection: { paddingHorizontal: 16, marginTop: 4, marginBottom: 8 },
+    descSection: { paddingHorizontal: 0, marginTop: 4, marginBottom: 8 },
     descTitle: { fontWeight: '900', fontSize: 18, marginBottom: 8 },
     descText: { fontSize: 14, lineHeight: 21 },
     descMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
     descMetaText: { fontSize: 12, fontWeight: '600' },
 
-    sectionTitle: { color: '#e5e7eb', fontWeight: '900', fontSize: 20, paddingHorizontal: 16, marginTop: 16, marginBottom: 4 },
-    sectionSubtitle: { color: '#94a3b8', paddingHorizontal: 16, marginBottom: 12 },
+    sectionTitle: { color: '#e5e7eb', fontWeight: '900', fontSize: 20, paddingHorizontal: 0, marginTop: 16, marginBottom: 4 },
+    sectionSubtitle: { color: '#94a3b8', paddingHorizontal: 0, marginBottom: 12 },
 
     lessonCard: { backgroundColor: '#111827', borderColor: '#1f2937', borderWidth: 1, borderRadius: 12, padding: 12 },
     lessonCompleted: { borderColor: '#22c55e', backgroundColor: 'rgba(34, 197, 94, 0.05)' },
@@ -1574,7 +1621,7 @@ const styles = StyleSheet.create({
     lessonTitle: { color: '#e5e7eb', fontWeight: '800', fontSize: 15 },
     lessonMeta: { color: '#94a3b8', fontSize: 12, marginTop: 2 },
 
-    monthlyFooterContainer: { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 16 },
+    monthlyFooterContainer: { paddingHorizontal: 0, paddingTop: 24, paddingBottom: 16 },
     monthlyFooterTitle: { fontWeight: '900', fontSize: 18, marginBottom: 8, textAlign: 'center' },
     monthlyFooterDesc: { fontSize: 13, lineHeight: 18, marginBottom: 16, textAlign: 'center' },
 

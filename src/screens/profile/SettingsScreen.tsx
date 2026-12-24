@@ -202,8 +202,11 @@ export default function SettingsScreen() {
         if (!currentDevice) {
           currentDevice = list.find((d: any) => d.is_current === true);
         }
-        if (!currentDevice && list.length === 1) {
+        if (!currentDevice && list.length === 1 && !list[0]?.device_id) {
           currentDevice = list[0];
+        }
+        if (currentDevice?.id) {
+          await AsyncStorage.setItem('ziyo_flix_device_db_id', String(currentDevice.id)).catch(() => {});
         }
         list = list.map((d: any) => ({
           ...d,
@@ -350,6 +353,9 @@ export default function SettingsScreen() {
         setLogoutModalVisible(false);
         setLogoutLoading(false);
         if (res.success) {
+          setDevices((prev) =>
+            prev.filter((d) => String(d.pk || d.id) !== String(targetDeviceId)),
+          );
           loadDevices();
           Alert.alert('Muvaffaqiyatli', res.data?.detail || 'Qurilmadan chiqildi');
         } else {
@@ -357,10 +363,13 @@ export default function SettingsScreen() {
         }
       } else if (logoutType === 'all') {
         const currentDevice = devices.find((d) => d.is_current);
-        const payload = currentDevice?.id ? { current_device_id: currentDevice.id } : {};
+        const currentUuid =
+          currentDevice?.device_id || (await devicesAPI.getOrCreateDeviceId());
+        const payload = currentUuid ? { current_device_id: currentUuid } : {};
         const response = await apiService.post('/devices/logout-all/', payload);
         setLogoutModalVisible(false);
         setLogoutLoading(false);
+        setDevices((prev) => prev.filter((d) => d.is_current || d.device_id === currentUuid));
         loadDevices();
         Alert.alert('Muvaffaqiyatli', response.data?.detail || 'Barcha qurilmalardan chiqildi');
       } else if (logoutType === 'current') {

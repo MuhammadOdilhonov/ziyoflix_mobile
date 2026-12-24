@@ -4,11 +4,13 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndi
 import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { getMySubscriptions } from '../../services/apiChannels';
 import AppHeader from '../../components/common/AppHeader';
 
 export default function MySubscriptionsScreen() {
     const { theme } = useTheme();
+    const { t, language } = useLanguage();
     const navigation = useNavigation();
 
     const [subscriptions, setSubscriptions] = useState([]);
@@ -17,7 +19,7 @@ export default function MySubscriptionsScreen() {
 
     useEffect(() => {
         loadSubscriptions();
-    }, []);
+    }, [language]);
 
     const loadSubscriptions = async () => {
         try {
@@ -76,7 +78,7 @@ export default function MySubscriptionsScreen() {
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                         <Feather name="arrow-left" size={24} color={theme.text} />
                     </TouchableOpacity>
-                    <Text style={[styles.pageTitle, { color: theme.text }]}>Mening obunalarim</Text>
+                    <Text style={[styles.pageTitle, { color: theme.text }]}>{t('profile.subscriptions')}</Text>
                 </View>
 
                 {loading && !refreshing ? (

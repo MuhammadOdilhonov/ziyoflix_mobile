@@ -9,10 +9,12 @@ import Video, { type VideoRef } from '../../components/video/CompatVideo';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BaseUrlReels } from '../../services/apiService';
 import { saveVideoProgress } from '../../services/apiProgress';
 import { recordWatchedSeconds } from '../../utils/dailyProgress';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface VideoItem {
   id: number | string;
@@ -36,6 +38,7 @@ interface VideoPlayerParams {
 }
 
 export default function VideoPlayerCustomScreen() {
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<Record<string, VideoPlayerParams>, string>>();
   const { video, onDone } = route.params || {};
@@ -141,12 +144,13 @@ export default function VideoPlayerCustomScreen() {
 
   const handleEnd = async () => {
     try {
-      if (video) {
+      const access = await AsyncStorage.getItem('access');
+      if (video && access) {
         await saveVideoProgress(video.id, {
           last_position: status.durationMillis,
           seconds_watched: Math.floor(status.durationMillis / 1000),
           completed: true,
-        });
+        }).catch(() => {});
         if (onDone) onDone(video.id);
       }
     } finally {
@@ -203,9 +207,9 @@ export default function VideoPlayerCustomScreen() {
   if (!videoSource) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errText}>Video ma'lumotlari topilmadi</Text>
+        <Text style={styles.errText}>{t('player.notFound', "Video ma'lumotlari topilmadi")}</Text>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backTxt}>Orqaga</Text>
+          <Text style={styles.backTxt}>{t('common.back')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -238,7 +242,7 @@ export default function VideoPlayerCustomScreen() {
         <View style={styles.loadingOverlay}>
           <ActivityIndicator size="large" color="#06b6d4" />
           <Text style={styles.loadingText}>
-            {!isReady ? 'Video yuklanmoqda...' : 'Keshlanmoqda...'}
+            {!isReady ? t('player.loading', 'Video yuklanmoqda...') : t('common.loading')}
           </Text>
         </View>
       )}

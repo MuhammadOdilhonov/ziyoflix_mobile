@@ -3,15 +3,17 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
+import { Alert, AppState, DeviceEventEmitter } from 'react-native';
 import { login, googleAuth } from '../services/apiLogin';
 import { register } from '../services/apiRegister';
 import { devicesAPI } from '../services/apiDevices';
 import { signOutGoogle } from '../services/googleSignin';
+import { SESSION_EXPIRED_EVENT } from '../services/apiService';
 import type {
   AuthContextValue,
   AuthResult,
@@ -27,6 +29,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [colorScheme, setColorScheme] = useState<'dark' | 'light'>('dark');
+  const tokenRef = useRef<string | null>(null);
+  const lastKickAlertAtRef = useRef<number>(0);
+
+  tokenRef.current = token;
 
   useEffect(() => {
     (async () => {
@@ -37,12 +43,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setToken(storedAccess);
           setUser(JSON.parse(storedUser) as User);
           try {
-            await devicesAPI.updateActivity();
+            await devicesAPI.verifyDeviceSession({ syncActivity: true });
           } catch (error) {
-            console.log('Device activity update error:', error);
+            console.log('Device session check error:', error);
           }
         } else if (storedAccess && !storedUser) {
           setToken(storedAccess);
+          try {
+            await devicesAPI.verifyDeviceSession({ syncActivity: true });
+          } catch (error) {
+            console.log('Device session check error:', error);
+          }
         }
       } finally {
         setLoading(false);
@@ -51,16 +62,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const expiredSub = DeviceEventEmitter.addListener(
+      SESSION_EXPIRED_EVENT,
+      (payload?: { kicked?: boolean; message?: string }) => {
+        const wasLoggedIn = Boolean(tokenRef.current);
+        setUser(null);
+        setToken(null);
+        if (wasLoggedIn && payload?.kicked) {
+          const now = Date.now();
+          if (now - lastKickAlertAtRef.current >= 4000) {
+            lastKickAlertAtRef.current = now;
+            Alert.alert(
+              'Tizimdan chiqildi',
+              payload?.message || 'Ushbu qurilma boshqa qurilma orqali tizimdan chiqarildi.',
+            );
+          }
+        }
+      },
+    );
     const subscription = AppState.addEventListener('change', async (nextAppState) => {
       if (nextAppState === 'active' && token && user) {
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.verifyDeviceSession({ syncActivity: true });
         } catch (error) {
           console.log('Device activity update error:', error);
         }
       }
     });
-    return () => subscription?.remove();
+    const sessionInterval =
+      token && user
+        ? setInterval(() => {
+            if (AppState.currentState === 'active') {
+              devicesAPI.verifyDeviceSession({ syncActivity: false });
+            }
+          }, 5000)
+        : null;
+    return () => {
+      expiredSub.remove();
+      subscription?.remove();
+      if (sessionInterval) clearInterval(sessionInterval);
+    };
   }, [token, user]);
 
   const loginUser = async (credentials: LoginCredentials): Promise<AuthResult> => {
@@ -71,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(result.user ?? null);
         setToken(result.tokens?.access ?? null);
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.updateActivity(null, { forceRegister: true });
         } catch (error) {
           console.log('Device activity update error after login:', error);
         }
@@ -94,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(result.user ?? null);
         setToken(result.tokens?.access ?? null);
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.updateActivity(null, { forceRegister: true });
         } catch (error) {
           console.log('Device activity update error after registration:', error);
         }
@@ -117,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(result.user ?? null);
         setToken(result.tokens?.access ?? null);
         try {
-          await devicesAPI.updateActivity();
+          await devicesAPI.updateActivity(null, { forceRegister: true });
         } catch (error) {
           console.log('Device activity update error after google auth:', error);
         }

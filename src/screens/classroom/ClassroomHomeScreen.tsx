@@ -3,12 +3,14 @@ import React from 'react';
 import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import TeacherClassroomScreen from './TeacherClassroomScreen';
 import StudentClassroomScreen from './StudentClassroomScreen';
 
 export default function ClassroomHomeScreen({ navigation }) {
   const { user, loading } = useAuth();
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   if (loading) {
     return (
@@ -21,15 +23,15 @@ export default function ClassroomHomeScreen({ navigation }) {
   if (!user) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background, padding: 20 }]}>
-        <Text style={[styles.title, { color: theme.text }]}>Siz hali kirmagansiz</Text>
+        <Text style={[styles.title, { color: theme.text }]}>{t('classroom.notLogged')}</Text>
         <Text style={[styles.subtitle, { color: theme.secondaryText }]}>
-          Classroomdan foydalanish uchun ro'yxatdan o'ting yoki tizimga kiring
+          {t('classroom.notLoggedSub')}
         </Text>
         <TouchableOpacity
           style={[styles.button, { backgroundColor: theme.primary }]}
           onPress={() => navigation.navigate('Login')}
         >
-          <Text style={styles.buttonText}>Kirish / Ro'yxatdan o'tish</Text>
+          <Text style={styles.buttonText}>{t('classroom.loginRegister')}</Text>
         </TouchableOpacity>
       </View>
     );

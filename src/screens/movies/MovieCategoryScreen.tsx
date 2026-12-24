@@ -1,6 +1,6 @@
 // @ts-nocheck — bare RN migratsiyasi: tiplar bosqichma-bosqich qo'shiladi
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, SafeAreaView, TextInput, TouchableOpacity, ImageBackground, ActivityIndicator, Alert, RefreshControl, Animated } from 'react-native';
+import { View, Text, StyleSheet, FlatList, SafeAreaView, TextInput, TouchableOpacity, Image, ActivityIndicator, Alert, RefreshControl, Animated } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -115,7 +115,8 @@ export default function MovieCategoryScreen() {
       onPress={() => navigation.navigate('MovieDetails', { movieSlug: item.slug })}
       activeOpacity={0.8}
     >
-      <ImageBackground source={{ uri: item.poster || `https://picsum.photos/seed/${item.id}/900/600` }} style={styles.cover} imageStyle={{ borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
+      <View style={[styles.cover, { overflow: 'hidden', borderTopLeftRadius: 16, borderTopRightRadius: 16 }]}>
+        <Image source={{ uri: item.poster || `https://picsum.photos/seed/${item.id}/900/600` }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
         {/* Ribbon */}
         <View style={[styles.ribbon, { backgroundColor: item.type === 'serial' ? '#2563eb' : '#16a34a' }]}>
           <Text style={styles.ribbonText}>{item.type === 'serial' ? 'Serial' : 'Movie'}</Text>
@@ -126,7 +127,7 @@ export default function MovieCategoryScreen() {
         {item.type === 'serial' && (
           <View style={styles.serialBadge}><Text style={styles.serialBadgeText}>{item.max_season} fasl • {item.files_count} qism</Text></View>
         )}
-      </ImageBackground>
+      </View>
 
       <View style={styles.body}>
         <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
@@ -162,11 +163,12 @@ export default function MovieCategoryScreen() {
 
             {/* Category banner */}
             <View style={styles.bannerWrap}>
-              <ImageBackground
-                source={{ uri: category?.category_banner || category?.category_img || 'https://i.pinimg.com/originals/95/b3/83/95b38399261f5ce3fc4159fc27767118.gif' }}
-                style={styles.banner}
-                imageStyle={{ borderRadius: 16 }}
-              >
+              <View style={styles.banner}>
+                <Image
+                  source={{ uri: category?.category_banner || category?.category_img || 'https://i.pinimg.com/originals/95/b3/83/95b38399261f5ce3fc4159fc27767118.gif' }}
+                  style={[StyleSheet.absoluteFillObject, { borderRadius: 16 }]}
+                  resizeMode="cover"
+                />
                 <View style={styles.bannerOverlay} />
                 
                 {/* Back Button in Banner */}
@@ -193,7 +195,7 @@ export default function MovieCategoryScreen() {
                     <View style={[styles.pill, { backgroundColor: theme.cardBackgroundTransparent, borderColor: theme.border }]}><Text style={[styles.pillText, { color: theme.text }]}>{countPill}</Text></View>
                   </View>
                 </View>
-              </ImageBackground>
+              </View>
             </View>
 
             <View style={styles.searchWrap}>

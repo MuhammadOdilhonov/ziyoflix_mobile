@@ -14,6 +14,7 @@ import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useNavigation } from '@react-navigation/native';
 import apiService, { BaseUrlReels } from '../../services/apiService';
 import { getPurchases, getSavedReels } from '../../services/apiProfile';
@@ -35,6 +36,7 @@ function resolveImg(path?: string | null): string | undefined {
 
 export default function SavedReelsScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
 
   const [activeTab, setActiveTab] = useState<SavedTab>('courses');
@@ -142,7 +144,7 @@ export default function SavedReelsScreen() {
           <View style={styles.metaLine}>
             <Feather name="layers" size={12} color={theme.primary} />
             <Text style={[styles.mediaMeta, { color: theme.secondaryText }]}>
-              {item.lessons_count ?? item.videos_count ?? 0} dars • Video darslik
+              {item.lessons_count ?? item.videos_count ?? 0} {t('common.lessons')} • {t('saved.coursesTab', 'Video darslik')}
             </Text>
           </View>
         </View>
@@ -209,9 +211,9 @@ export default function SavedReelsScreen() {
   };
 
   const tabConfig: Array<{ key: SavedTab; label: string; icon: any; count: number }> = [
-    { key: 'courses', label: 'Video darslik', icon: 'book-open', count: savedCourses.length },
-    { key: 'podcasts', label: 'Podkast', icon: 'video', count: savedPodcasts.length },
-    { key: 'reels', label: 'Reels', icon: 'film', count: savedReels.length },
+    { key: 'courses', label: t('saved.coursesTab', 'Video darslik'), icon: 'book-open', count: savedCourses.length },
+    { key: 'podcasts', label: t('saved.podcastsTab', 'Podkast'), icon: 'video', count: savedPodcasts.length },
+    { key: 'reels', label: t('tabs.reels'), icon: 'film', count: savedReels.length },
   ];
 
   return (
@@ -224,19 +226,19 @@ export default function SavedReelsScreen() {
         >
           <Feather name="arrow-left" size={20} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Saqlanganlar</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{t('profile.saved')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       {/* 3 Tab Buttons */}
       <View style={styles.threeTabBar}>
-        {tabConfig.map((t) => {
-          const active = activeTab === t.key;
+        {tabConfig.map((tab) => {
+          const active = activeTab === tab.key;
           return (
             <TouchableOpacity
-              key={t.key}
+              key={tab.key}
               activeOpacity={0.85}
-              onPress={() => setActiveTab(t.key)}
+              onPress={() => setActiveTab(tab.key)}
               style={[
                 styles.threeTabBtn,
                 {
@@ -245,12 +247,12 @@ export default function SavedReelsScreen() {
                 },
               ]}
             >
-              <Feather name={t.icon} size={15} color={active ? '#fff' : theme.secondaryText} />
+              <Feather name={tab.icon} size={15} color={active ? '#fff' : theme.secondaryText} />
               <Text
                 style={[styles.threeTabLabel, { color: active ? '#fff' : theme.text }]}
                 numberOfLines={1}
               >
-                {t.label}
+                {tab.label}
               </Text>
               <View
                 style={[
@@ -259,7 +261,7 @@ export default function SavedReelsScreen() {
                 ]}
               >
                 <Text style={[styles.threeTabBadgeText, { color: active ? '#fff' : theme.secondaryText }]}>
-                  {t.count}
+                  {tab.count}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -284,9 +286,9 @@ export default function SavedReelsScreen() {
               <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
                 <Feather name="book-open" size={30} color={theme.secondaryText} />
               </View>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Saqlangan video darsliklar yo'q</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('saved.emptyCourses', "Saqlangan video darsliklar yo'q")}</Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
-                Kurslar va darsliklaringiz shu yerda jamlanadi
+                {t('saved.emptyCoursesSub', "Kurslar va darsliklaringiz shu yerda jamlanadi")}
               </Text>
             </View>
           }
@@ -304,9 +306,9 @@ export default function SavedReelsScreen() {
               <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
                 <Feather name="video" size={30} color={theme.secondaryText} />
               </View>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Saqlangan podkastlar yo'q</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('saved.emptyPodcasts', "Saqlangan podkastlar yo'q")}</Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
-                Podkast sahifasidagi "Saqlash" tugmasini bossangiz, shu yerda chiqadi
+                {t('saved.emptyPodcastsSub', 'Podkast sahifasidagi "Saqlash" tugmasini bossangiz, shu yerda chiqadi')}
               </Text>
             </View>
           }
@@ -326,9 +328,9 @@ export default function SavedReelsScreen() {
               <View style={[styles.emptyIconWrap, { backgroundColor: theme.cardBackground }]}>
                 <Feather name="film" size={30} color={theme.secondaryText} />
               </View>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Saqlangan Reels yo'q</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('saved.emptyReels', "Saqlangan Reels yo'q")}</Text>
               <Text style={[styles.emptySub, { color: theme.secondaryText }]}>
-                Reels bo'limida saqlangan videolar shu yerda ko'rinadi
+                {t('saved.emptyReelsSub', "Reels bo'limida saqlangan videolar shu yerda ko'rinadi")}
               </Text>
             </View>
           }

@@ -20,6 +20,7 @@ import {
   NotificationItem,
   PlatformNewsItem,
 } from '../../services/apiNotifications';
+import { devicesAPI } from '../../services/apiDevices';
 import type { RootStackParamList } from '../../types';
 import { sanitizeHtmlText } from '../../utils/textUtils';
 
@@ -40,7 +41,7 @@ export default function NotificationBanner({
 }: {
   navigationRef: React.RefObject<NavigationContainerRef<RootStackParamList> | null>;
 }) {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<BannerToast | null>(null);
   const translateY = useRef(new Animated.Value(-160)).current;
@@ -110,7 +111,7 @@ export default function NotificationBanner({
   // Sync unread notifications + latest platform news and trigger slide-down toast when new items arrive
   const checkUpdates = useCallback(
     async (notifyIfUnseenLatest = true) => {
-      if (!user) return;
+      if (!user || !token) return;
       const [notifs, news] = await Promise.all([getNotifications(), getPlatformNews()]);
       const unreadCount = notifs.filter((n) => !n.is_read).length;
       DeviceEventEmitter.emit(NOTIFICATIONS_UPDATED_EVENT, { unreadCount });
@@ -157,7 +158,7 @@ export default function NotificationBanner({
   );
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !token) {
       setToast(null);
       return;
     }
@@ -169,15 +170,36 @@ export default function NotificationBanner({
 
     const connectWs = async () => {
       try {
-        const token = await AsyncStorage.getItem('access');
-        if (!token || !isMounted) return;
+        const [accessToken, localDeviceId] = await Promise.all([
+          AsyncStorage.getItem('access'),
+          devicesAPI.getOrCreateDeviceId(),
+        ]);
+        if (!accessToken || !isMounted) return;
 
-        const wsUrl = getNotificationsWsUrl(token);
+        const wsUrl = getNotificationsWsUrl(accessToken, localDeviceId);
         ws = new WebSocket(wsUrl);
 
         ws.onmessage = async (event) => {
           try {
             const payload = JSON.parse(event.data);
+            if (payload?.type === 'device_logged_out') {
+              const [curFp, curPk] = await Promise.all([
+                AsyncStorage.getItem('ziyo_flix_device_id'),
+                AsyncStorage.getItem('ziyo_flix_device_db_id'),
+              ]);
+              const targetFp = payload.device_fingerprint ? String(payload.device_fingerprint) : '';
+              const targetPk = payload.device_id !== undefined && payload.device_id !== null ? String(payload.device_id) : '';
+              const matchesFp = Boolean(targetFp && curFp && targetFp === curFp);
+              const matchesPk = Boolean(targetPk && curPk && targetPk === curPk);
+              const matchesAll = !targetFp && !targetPk;
+              if (matchesFp || matchesPk || matchesAll) {
+                try {
+                  ws?.close();
+                } catch {}
+                await devicesAPI.forceLocalLogoutFromKickout(payload.message);
+              }
+              return;
+            }
             if (payload?.type === 'new_notification' && payload.data) {
               const n = payload.data as NotificationItem;
               await AsyncStorage.setItem(LAST_NOTIF_ID_KEY, String(n.id));
@@ -247,7 +269,7 @@ export default function NotificationBanner({
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (pollInterval) clearInterval(pollInterval);
     };
-  }, [checkUpdates, showBanner, user]);
+  }, [checkUpdates, showBanner, token, user]);
 
   if (!toast) return null;
 

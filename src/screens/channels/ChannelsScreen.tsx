@@ -7,7 +7,6 @@ import {
   FlatList,
   Image,
   TouchableOpacity,
-  ImageBackground,
   ActivityIndicator,
   RefreshControl,
   TextInput,
@@ -19,6 +18,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { getChannels, subscribeChannel, unsubscribeChannel } from '../../services/apiChannels';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { checkLogin } from '../../utils/authUtils';
 import { BaseUrlReels } from '../../services/apiService';
 
@@ -30,6 +30,7 @@ function resolveMedia(path?: string | null): string | undefined {
 
 export default function ChannelsScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
   const navigation = useNavigation<any>();
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState('');
@@ -52,7 +53,7 @@ export default function ChannelsScreen() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [language]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -104,14 +105,15 @@ export default function ChannelsScreen() {
         onPress={() => navigation.navigate('ChannelProfile', { channel: item })}
         style={[styles.cardWrapper, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
       >
-        <ImageBackground source={{ uri: bannerUri }} style={styles.banner}>
+        <View style={[styles.banner, { overflow: 'hidden' }]}>
+          <Image source={{ uri: bannerUri }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
           <LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
           {!!item.badge && (
             <View style={styles.badgeContainer}>
               <Text style={styles.badgeText}>{item.badge}</Text>
             </View>
           )}
-        </ImageBackground>
+        </View>
 
         <View style={styles.avatarOverlapContainer}>
           <View style={[styles.avatarWrapper, { backgroundColor: theme.cardBackground }]}>
@@ -218,16 +220,16 @@ export default function ChannelsScreen() {
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={[styles.headerTitle, { color: theme.text }]}>Kanallar</Text>
+            <Text style={[styles.headerTitle, { color: theme.text }]}>{t('channels.title')}</Text>
             <Text style={[styles.headerSubtitle, { color: theme.secondaryText }]}>
-              Eng yaxshi o'qituvchilar va mualliflar kanallari
+              {t('channels.subtitle')}
             </Text>
             <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
               <Feather name="search" size={17} color={theme.placeholderText} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Kanal qidirish..."
+                placeholder={t('channels.search')}
                 placeholderTextColor={theme.placeholderText}
                 style={[styles.searchInput, { color: theme.inputText }]}
               />
@@ -243,12 +245,12 @@ export default function ChannelsScreen() {
           loading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={theme.primary} />
-              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kanallar yuklanmoqda...</Text>
+              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('channels.loading')}</Text>
             </View>
           ) : (
             <View style={styles.loadingContainer}>
               <Feather name="users" size={34} color={theme.secondaryText} />
-              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Kanallar topilmadi</Text>
+              <Text style={[styles.loadingText, { color: theme.secondaryText }]}>{t('channels.empty')}</Text>
             </View>
           )
         }

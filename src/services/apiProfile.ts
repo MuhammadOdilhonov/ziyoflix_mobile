@@ -99,7 +99,9 @@ export const getWalletBalance = async () => {
         // Expected: { balance, calculated_balance, currency, debug }
         return data
     } catch (error) {
-        console.warn("getWalletBalance error:", error)
+        if (error?.response?.status !== 401) {
+            console.warn("getWalletBalance error:", error)
+        }
         throw error
     }
 }
